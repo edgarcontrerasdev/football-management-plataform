@@ -854,6 +854,10 @@ class Liga
         ?string $numeroRegistro = null,
         int $usuarioId = 0
     ): bool {
+        if ($usuarioId <= 0) {
+            throw new InvalidArgumentException('No se identificó al usuario responsable de la solicitud.');
+        }
+
         $this->pdo->beginTransaction();
         try {
             $equipo = $this->pdo->prepare("
@@ -868,7 +872,28 @@ class Liga
             $temporada->execute([':id' => $temporadaId]);
             $temporadaNombre = $temporada->fetchColumn();
             if (!$equipoNombre || !$temporadaNombre) {
-                throw new InvalidArgumentException('El equipo o la temporada no existe.');
+                throw new InvalidArgumentException('El equipo o la temporada no existe o no pertenece a esta liga.');
+            }
+
+            // Evita solicitudes repetidas y conserva el registro histórico existente.
+            $duplicado = $this->pdo->prepare("
+                SELECT le.id
+                FROM tb_liga_temporadas lt
+                INNER JOIN tb_liga_equipos le ON le.liga_temporada_id = lt.id
+                WHERE lt.liga_id = :liga_id
+                  AND lt.temporada_id = :temporada_id
+                  AND le.equipo_id = :equipo_id
+                LIMIT 1
+                FOR UPDATE
+            ");
+            $duplicado->execute([
+                ':liga_id' => $ligaId,
+                ':temporada_id' => $temporadaId,
+                ':equipo_id' => $equipoId
+            ]);
+            if ($duplicado->fetchColumn()) {
+                $this->pdo->rollBack();
+                return false;
             }
 
             $stmt = $this->pdo->prepare("
