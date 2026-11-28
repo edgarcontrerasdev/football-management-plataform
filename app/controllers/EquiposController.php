@@ -77,13 +77,10 @@
                 }
 
                 $sql = "
-                    SELECT DISTINCT le.equipo_id
-                    FROM tb_liga_equipos le
-                    INNER JOIN tb_liga_temporadas lt
-                        ON lt.id = le.liga_temporada_id
-                    WHERE lt.liga_id IN (" . implode(',', $placeholders) . ")
-                      AND lt.estado = 'activo'
-                      AND le.estado_participacion IN ('activo', 'pendiente')
+                    SELECT e.id
+                    FROM tb_equipos e
+                    WHERE e.liga_id IN (" . implode(',', $placeholders) . ")
+                    ORDER BY e.id
                 ";
                 $stmt = $this->db->prepare($sql);
                 $stmt->execute($params);
@@ -117,9 +114,6 @@
         private function exigirCreacionEquipo(): ?int
         {
             $rol = Auth::role();
-            if ($rol === 'ADMIN') {
-                return null;
-            }
             if ($rol === 'LIGA') {
                 $ligas = $this->authorization->getScopedEntityIds('liga') ?? [];
                 if (count($ligas) === 1) {
@@ -181,7 +175,7 @@
 
             // 🔹Configuracion del Toolbox
             $toolbox = [
-                'create' => in_array(Auth::role(), ['ADMIN', 'LIGA'], true) ? 'index.php?page=equipos&action=create' : null,
+                'create' => Auth::role() === 'LIGA' ? 'index.php?page=equipos&action=create' : null,
                 'filters' => [
                     [
                         'type' => 'search',
@@ -712,7 +706,8 @@
                     'nombre' => $nombre,
                     'siglas' => $siglas,
                     'observaciones' => $observaciones,
-                    'escudo' => $nombreEscudo
+                    'escudo' => $nombreEscudo,
+                    'liga_id' => $ligaId
                 ]);
 
                 if ($ligaId !== null) {
