@@ -918,7 +918,7 @@ class LigasController
                 (int) Auth::id()
             );
             if (!$registrado) {
-                flashError('No se pudo registrar la solicitud de inscripción.');
+                flashError('Este equipo ya tiene un registro en esa temporada o la autorización de participación dejó de estar activa.');
             } else {
                 flashSuccess('La solicitud de inscripción del equipo quedó pendiente de revisión.');
             }
