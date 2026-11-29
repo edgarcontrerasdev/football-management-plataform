@@ -11,9 +11,11 @@ $escudoRuta = ASSETS . '/img/equipos/' . rawurlencode($escudoNombre);
         </div>
 
         <div class="d-flex flex-wrap gap-2">
-            <a href="index.php?page=equipos&action=editar&id=<?= (int) ($equipo['id'] ?? 0) ?>" class="btn btn-primary">
-                <i class="bi bi-pencil-square me-1"></i>Editar equipo
-            </a>
+            <?php if (!empty($puedeEditar) && !empty($equipo)): ?>
+                <a href="index.php?page=equipos&action=editar&id=<?= (int) $equipo['id'] ?>" class="btn btn-primary">
+                    <i class="bi bi-pencil-square me-1"></i>Editar equipo
+                </a>
+            <?php endif; ?>
             <a href="index.php?page=equipos" class="btn btn-outline-secondary">
                 <i class="bi bi-arrow-left"></i> Regresar al listado
             </a>
