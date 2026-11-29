@@ -27,10 +27,11 @@
         <select
             name="<?= $filter['name'] ?>"
             class="select-filter"
-            <?php if (!empty($filter['refresh_on_change'])): ?>
-                data-refresh-on-change="true"
-                data-clear-filters="<?= htmlspecialchars(implode(',', $filter['clear_filters'] ?? []), ENT_QUOTES, 'UTF-8') ?>"
+            <?php if (!empty($filter['dynamic_options_url'])): ?>
+                data-load-options-url="<?= htmlspecialchars($filter['dynamic_options_url'], ENT_QUOTES, 'UTF-8') ?>"
+                data-target-select="<?= htmlspecialchars($filter['target_select'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
             <?php endif; ?>
+            <?= !empty($filter['disabled']) ? 'disabled' : '' ?>
         >
 
             <?php if(isset($filter['label'])): ?>
