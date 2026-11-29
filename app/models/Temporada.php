@@ -105,7 +105,7 @@ class Temporada
             INNER JOIN tb_liga_organismos lo
                 ON lo.organismo_id = t.organismo_id
                AND lo.es_gestor = 1
-               AND lo.estado = 'activa'
+               AND lo.estado = 'activo'
             INNER JOIN tb_ligas l ON l.id = lo.liga_id
             LEFT JOIN tb_liga_temporadas lt
                 ON lt.liga_id = l.id AND lt.temporada_id = t.id
@@ -149,7 +149,7 @@ class Temporada
                 WHERE l.id = :liga_id
                   AND lo.organismo_id = :organismo_id
                   AND lo.es_gestor = 1
-                  AND lo.estado = 'activa'
+                  AND lo.estado = 'activo'
                 LIMIT 1
             ");
             $liga->execute([
