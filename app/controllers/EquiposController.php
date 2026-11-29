@@ -185,6 +185,45 @@
             return $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
         }
 
+        /**
+         * Devuelve las ligas gestoras de un organismo para el selector dinámico.
+         */
+        public function ligasPorOrganismo(): void
+        {
+            header('Content-Type: application/json; charset=utf-8');
+
+            if (Auth::role() !== 'ADMIN') {
+                http_response_code(403);
+                echo json_encode([
+                    'success' => false,
+                    'message' => 'No tienes autorización para consultar estas ligas.'
+                ]);
+                return;
+            }
+
+            $organismoId = (int) ($_GET['organismo_id'] ?? 0);
+            if ($organismoId <= 0) {
+                echo json_encode(['success' => true, 'options' => []]);
+                return;
+            }
+
+            $stmt = $this->db->prepare("
+                SELECT DISTINCT l.id, l.nombre
+                FROM tb_ligas l
+                INNER JOIN tb_liga_organismos lo ON lo.liga_id = l.id
+                WHERE lo.organismo_id = :organismo_id
+                  AND lo.estado = 'activo'
+                  AND lo.es_gestor = 1
+                ORDER BY l.nombre ASC
+            ");
+            $stmt->execute([':organismo_id' => $organismoId]);
+
+            echo json_encode([
+                'success' => true,
+                'options' => $stmt->fetchAll(PDO::FETCH_ASSOC)
+            ]);
+        }
+
         private function ligasDisponiblesParaFiltro(?int $organismoId = null): array
         {
             $rol = Auth::role();
