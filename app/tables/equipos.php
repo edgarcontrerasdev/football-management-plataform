@@ -10,6 +10,11 @@ return [
         'imageField' => 'escudo'
     ],
     [
+        'type'  => 'text',
+        'field' => 'liga',
+        'title' => 'LIGA PROPIETARIA'
+    ],
+    [
         'type'  => 'date',
         'field' => 'fecha_alta',
         'title' => 'FECHA DE REGISTRO'
