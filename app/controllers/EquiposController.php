@@ -171,16 +171,40 @@
          * ADMIN tiene alcance global; ORGANISMO solo sus ligas gestoras;
          * LIGA únicamente su propia liga.
          */
-        private function ligasDisponiblesParaFiltro(): array
+        private function organismosDisponiblesParaFiltro(): array
+        {
+            if (Auth::role() !== 'ADMIN') {
+                return [];
+            }
+
+            $stmt = $this->db->query("
+                SELECT id, nombre
+                FROM tb_organismos
+                ORDER BY nombre ASC
+            ");
+            return $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+        }
+
+        private function ligasDisponiblesParaFiltro(?int $organismoId = null): array
         {
             $rol = Auth::role();
 
             if ($rol === 'ADMIN') {
-                $stmt = $this->db->query("
-                    SELECT id, nombre
-                    FROM tb_ligas
-                    ORDER BY nombre ASC
+                // Las ligas solo se consultan después de elegir un organismo.
+                if (!$organismoId || $organismoId <= 0) {
+                    return [];
+                }
+
+                $stmt = $this->db->prepare("
+                    SELECT DISTINCT l.id, l.nombre
+                    FROM tb_ligas l
+                    INNER JOIN tb_liga_organismos lo ON lo.liga_id = l.id
+                    WHERE lo.organismo_id = :organismo_id
+                      AND lo.estado = 'activo'
+                      AND lo.es_gestor = 1
+                    ORDER BY l.nombre ASC
                 ");
+                $stmt->execute([':organismo_id' => $organismoId]);
                 return $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
             }
 
@@ -249,7 +273,15 @@
 
             $rol = Auth::role();
             $idsAutorizados = $this->equiposAutorizados();
-            $ligasDisponibles = $this->ligasDisponiblesParaFiltro();
+            $organismosDisponibles = $this->organismosDisponiblesParaFiltro();
+            $organismoIdSeleccionado = (int) ($_GET['organismo_id'] ?? 0);
+            $organismoValido = $rol === 'ADMIN'
+                && $organismoIdSeleccionado > 0
+                && array_key_exists($organismoIdSeleccionado, $organismosDisponibles);
+
+            $ligasDisponibles = $this->ligasDisponiblesParaFiltro(
+                $rol === 'ADMIN' && $organismoValido ? $organismoIdSeleccionado : null
+            );
             $ligaIdSeleccionada = (int) ($_GET['liga_id'] ?? 0);
 
             $filtros = [
@@ -257,8 +289,12 @@
             ];
 
             if ($rol === 'ADMIN') {
-                // El administrador global debe elegir una liga antes de consultar equipos.
-                if ($ligaIdSeleccionada > 0 && array_key_exists($ligaIdSeleccionada, $ligasDisponibles)) {
+                // El administrador debe elegir organismo y después una liga gestora.
+                if (
+                    $organismoValido
+                    && $ligaIdSeleccionada > 0
+                    && array_key_exists($ligaIdSeleccionada, $ligasDisponibles)
+                ) {
                     $filtros['liga_id'] = $ligaIdSeleccionada;
                 } else {
                     $filtros['ids'] = [];
@@ -287,11 +323,24 @@
             );
 
             $filtrosToolbox = [];
-            if (in_array($rol, ['ADMIN', 'ORGANISMO'], true)) {
+            if ($rol === 'ADMIN') {
+                $filtrosToolbox[] = [
+                    'type' => 'select',
+                    'name' => 'organismo_id',
+                    'label' => 'Selecciona un organismo',
+                    'options' => $organismosDisponibles
+                ];
                 $filtrosToolbox[] = [
                     'type' => 'select',
                     'name' => 'liga_id',
-                    'label' => $rol === 'ADMIN' ? 'Selecciona una liga' : 'Todas mis ligas',
+                    'label' => $organismoValido ? 'Selecciona una liga' : 'Primero selecciona un organismo',
+                    'options' => $ligasDisponibles
+                ];
+            } elseif ($rol === 'ORGANISMO') {
+                $filtrosToolbox[] = [
+                    'type' => 'select',
+                    'name' => 'liga_id',
+                    'label' => 'Todas mis ligas',
                     'options' => $ligasDisponibles
                 ];
             }
