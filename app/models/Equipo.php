@@ -226,8 +226,10 @@ class Equipo{
                 e.nombre AS equipo,
                 e.siglas,
                 e.escudo,
-                e.created_at AS fecha_alta
+                e.created_at AS fecha_alta,
+                l.nombre AS liga
             FROM tb_equipos e
+            LEFT JOIN tb_ligas l ON l.id = e.liga_id
             WHERE 1 = 1
         ";
 
@@ -236,6 +238,11 @@ class Equipo{
         if (!empty($filtros['buscar'])) {
             $sql .= " AND (e.nombre LIKE :buscar OR e.siglas LIKE :buscar)";
             $params[':buscar'] = '%' . trim($filtros['buscar']) . '%';
+        }
+
+        if (!empty($filtros['liga_id'])) {
+            $sql .= " AND e.liga_id = :liga_id";
+            $params[':liga_id'] = (int) $filtros['liga_id'];
         }
 
         if (array_key_exists('ids', $filtros)) {
@@ -276,6 +283,11 @@ class Equipo{
         if (!empty($filtros['buscar'])) {
             $sql .= " AND (e.nombre LIKE :buscar OR e.siglas LIKE :buscar)";
             $params[':buscar'] = '%' . trim($filtros['buscar']) . '%';
+        }
+
+        if (!empty($filtros['liga_id'])) {
+            $sql .= " AND e.liga_id = :liga_id";
+            $params[':liga_id'] = (int) $filtros['liga_id'];
         }
 
         if (array_key_exists('ids', $filtros)) {
