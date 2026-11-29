@@ -20,7 +20,7 @@ class TableService {
             if (($options['read_only'] ?? false) && ($col['type'] ?? '') === 'actions') {
                 $col['actions'] = array_values(array_filter(
                     $col['actions'] ?? [],
-                    fn($action) => ($action['title'] ?? '') === 'Ver'
+                    fn($action) => ($action['read_only'] ?? false) === true
                 ));
             }
 
