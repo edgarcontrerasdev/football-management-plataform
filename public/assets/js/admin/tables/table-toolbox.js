@@ -10,25 +10,76 @@ document.addEventListener('click', (event) => {
 });
 
 
-// Actualiza filtros dependientes cuando cambia el selector principal.
-document.addEventListener('change', (event) => {
-    const select = event.target.closest('select[data-refresh-on-change="true"]');
-    if (!select) return;
+// Carga las opciones del selector dependiente sin recargar la página.
+const dynamicSelectRequests = new WeakMap();
 
-    const form = select.closest('form');
-    if (!form) return;
+document.addEventListener('change', async (event) => {
+    const sourceSelect = event.target.closest('select[data-load-options-url]');
+    if (!sourceSelect) return;
 
-    const dependentNames = (select.dataset.clearFilters || '')
-        .split(',')
-        .map(name => name.trim())
-        .filter(Boolean);
+    const form = sourceSelect.closest('form');
+    const targetName = sourceSelect.dataset.targetSelect;
+    const targetSelect = form?.elements.namedItem(targetName);
+    if (!form || !targetSelect || targetSelect.tagName !== 'SELECT') return;
 
-    dependentNames.forEach((name) => {
-        const dependentSelect = form.elements.namedItem(name);
-        if (dependentSelect && dependentSelect.tagName === 'SELECT') {
-            dependentSelect.value = '';
+    const selectedId = sourceSelect.value;
+
+    // Limpiar la liga anterior inmediatamente.
+    targetSelect.replaceChildren(new Option('Cargando ligas...', ''));
+    targetSelect.value = '';
+    targetSelect.disabled = true;
+
+    const previousRequest = dynamicSelectRequests.get(sourceSelect);
+    if (previousRequest) previousRequest.abort();
+
+    if (!selectedId) {
+        targetSelect.replaceChildren(new Option('Primero selecciona un organismo', ''));
+        return;
+    }
+
+    const controller = new AbortController();
+    dynamicSelectRequests.set(sourceSelect, controller);
+
+    try {
+        const url = new URL(sourceSelect.dataset.loadOptionsUrl, window.location.href);
+        url.searchParams.set('organismo_id', selectedId);
+
+        const response = await fetch(url.toString(), {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json' },
+            signal: controller.signal
+        });
+
+        if (!response.ok) {
+            throw new Error('No fue posible consultar las ligas del organismo.');
         }
-    });
 
-    form.submit();
+        const data = await response.json();
+        if (!data.success || !Array.isArray(data.options)) {
+            throw new Error(data.message || 'La respuesta de ligas no es válida.');
+        }
+
+        // Ignorar respuestas de una selección anterior.
+        if (dynamicSelectRequests.get(sourceSelect) !== controller) return;
+
+        targetSelect.replaceChildren(new Option(
+            data.options.length ? 'Selecciona una liga' : 'Este organismo no tiene ligas disponibles',
+            ''
+        ));
+
+        data.options.forEach((liga) => {
+            targetSelect.add(new Option(liga.nombre, liga.id));
+        });
+
+        targetSelect.disabled = data.options.length === 0;
+    } catch (error) {
+        if (error.name === 'AbortError') return;
+        targetSelect.replaceChildren(new Option('Error al cargar las ligas', ''));
+        console.error(error);
+    } finally {
+        if (dynamicSelectRequests.get(sourceSelect) === controller) {
+            dynamicSelectRequests.delete(sourceSelect);
+        }
+    }
 });
