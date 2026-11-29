@@ -24,7 +24,14 @@
         $currentValue = $_GET[$filter['name']] ?? $filter['default'] ?? '';
         ?>
 
-        <select name="<?= $filter['name'] ?>" class="select-filter">
+        <select
+            name="<?= $filter['name'] ?>"
+            class="select-filter"
+            <?php if (!empty($filter['refresh_on_change'])): ?>
+                data-refresh-on-change="true"
+                data-clear-filters="<?= htmlspecialchars(implode(',', $filter['clear_filters'] ?? []), ENT_QUOTES, 'UTF-8') ?>"
+            <?php endif; ?>
+        >
 
             <?php if(isset($filter['label'])): ?>
                 <option value="" <?= $currentValue === '' ? 'selected' : '' ?>>
