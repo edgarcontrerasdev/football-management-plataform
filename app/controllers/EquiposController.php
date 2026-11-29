@@ -395,20 +395,30 @@
 
         public function dashboard(){
             $ids = $this->equiposAutorizados();
-            $equipoId = $ids === null ? 10 : (int) ($ids[0] ?? 0);
-            if ($equipoId <= 0) {
+
+            // El panel individual requiere exactamente un equipo autorizado.
+            // Un alcance global no debe seleccionar un equipo arbitrariamente.
+            if ($ids === null || count($ids) !== 1) {
                 http_response_code(403);
                 view('403.php');
                 return;
             }
+
+            $equipoId = (int) $ids[0];
             $this->exigirAccesoEquipo($equipoId);
             $equipo = $this->equipoModel->getById($equipoId);
+
+            if (!$equipo) {
+                http_response_code(404);
+                view('404.php');
+                return;
+            }
+
             $viewPath = ROOT_PATH.'/admin/views/pages/equipos/dashboard.php';
             if(!file_exists($viewPath)){
                 $viewPath = ROOT_PATH.'/admin/views/404.php';
             }
             include ROOT_PATH.'/admin/views/layout.php';
-
         }
 
         public function guardarEscudo()
