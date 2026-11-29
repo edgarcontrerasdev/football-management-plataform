@@ -80,7 +80,7 @@ class TemporadasController{
             FROM tb_liga_organismos
             WHERE organismo_id IN (" . implode(',', $holders) . ")
               AND es_gestor = 1
-              AND estado = 'activa'
+              AND estado = 'activo'
         ");
         $stmt->execute($params);
         return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
