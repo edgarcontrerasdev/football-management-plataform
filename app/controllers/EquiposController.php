@@ -398,7 +398,9 @@
             ];
 
             // 🔥 TABLA FINAL
-            $tableData = TableService::make($equipos, 'equipos');
+            $tableData = TableService::make($equipos, 'equipos', [
+                'read_only' => $rol !== 'LIGA'
+            ]);
             $columns = $tableData['columns'];
             $rows = $tableData['rows'];
 
@@ -452,7 +454,8 @@
             view('pages.equipos.detalle.php', [
                 'equipo' => $equipo,
                 'clubes' => $clubes,
-                'participaciones' => $participaciones
+                'participaciones' => $participaciones,
+                'puedeEditar' => Auth::role() === 'LIGA'
             ]);
            
         }
