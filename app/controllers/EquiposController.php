@@ -328,7 +328,9 @@
                     'type' => 'select',
                     'name' => 'organismo_id',
                     'label' => 'Selecciona un organismo',
-                    'options' => $organismosDisponibles
+                    'options' => $organismosDisponibles,
+                    'refresh_on_change' => true,
+                    'clear_filters' => ['liga_id']
                 ];
                 $filtrosToolbox[] = [
                     'type' => 'select',
