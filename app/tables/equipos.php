@@ -27,7 +27,8 @@ return [
                 'icon'  => 'eye',
                 'url'   => 'index.php?page=equipos&action=detalles&id={id}',
                 'title' => 'Ver equipo',
-                'class' => ''
+                'class' => '',
+                'read_only' => true
             ],
             [
                 'icon'  => 'pencil',
