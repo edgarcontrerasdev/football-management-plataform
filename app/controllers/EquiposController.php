@@ -111,6 +111,29 @@
             exit;
         }
 
+        /**
+         * Solo la liga propietaria puede modificar los datos permanentes
+         * de sus equipos. ADMIN y ORGANISMO conservan acceso de consulta.
+         */
+        private function exigirAdministracionEquipo(int $equipoId, bool $json = false): void
+        {
+            if (Auth::role() !== 'LIGA') {
+                http_response_code(403);
+                if ($json) {
+                    header('Content-Type: application/json; charset=utf-8');
+                    echo json_encode([
+                        'success' => false,
+                        'message' => 'Solo la liga propietaria puede modificar este equipo.'
+                    ]);
+                } else {
+                    view('403.php');
+                }
+                exit;
+            }
+
+            $this->exigirAccesoEquipo($equipoId, $json);
+        }
+
         private function exigirCreacionEquipo(): ?int
         {
             $rol = Auth::role();
@@ -251,7 +274,7 @@
         public function editar($id)
         {
             $id = (int) $id;
-            $this->exigirAccesoEquipo($id);
+            $this->exigirAdministracionEquipo($id);
             $equipo = $this->equipoModel->getById($id);
 
             if (!$equipo) {
@@ -277,7 +300,7 @@
         public function actualizar($id)
         {
             $id = (int) $id;
-            $this->exigirAccesoEquipo($id);
+            $this->exigirAdministracionEquipo($id);
             if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
                 header('Location: index.php?page=equipos');
                 exit;
@@ -398,7 +421,7 @@
             }
 
             $equipoId = (int) $_POST['equipo_id'];
-            $this->exigirAccesoEquipo($equipoId, true);
+            $this->exigirAdministracionEquipo($equipoId, true);
             $archivo = $_FILES['escudo'];
 
             $equipo = $this->equipoModel->getById($equipoId);
@@ -445,7 +468,7 @@
             if($_SERVER['REQUEST_METHOD'] === 'POST'){
                 $equipoId = (int) ($_POST['equipo_id'] ?? 0);
                 if ($equipoId > 0) {
-                    $this->exigirAccesoEquipo($equipoId, true);
+                    $this->exigirAdministracionEquipo($equipoId, true);
                 }
 
                 if(!$equipoId){
@@ -505,7 +528,7 @@
 
                 $equipoId = (int) ($_POST['equipo_id'] ?? 0);
                 if ($equipoId > 0) {
-                    $this->exigirAccesoEquipo($equipoId, true);
+                    $this->exigirAdministracionEquipo($equipoId, true);
                 }
 
                 if (!$equipoId) {
@@ -566,7 +589,7 @@
             if($_SERVER['REQUEST_METHOD'] === 'POST'){
                 $equipoId = (int) ($_POST['equipo_id'] ?? 0);
                 if ($equipoId > 0) {
-                    $this->exigirAccesoEquipo($equipoId, true);
+                    $this->exigirAdministracionEquipo($equipoId, true);
                 }
 
                 if (!$equipoId){
