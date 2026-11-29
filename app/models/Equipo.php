@@ -236,8 +236,10 @@ class Equipo{
         $params = [];
 
         if (!empty($filtros['buscar'])) {
-            $sql .= " AND (e.nombre LIKE :buscar OR e.siglas LIKE :buscar)";
-            $params[':buscar'] = '%' . trim($filtros['buscar']) . '%';
+            $sql .= " AND (e.nombre LIKE :buscar_nombre OR e.siglas LIKE :buscar_siglas)";
+            $termino = '%' . trim($filtros['buscar']) . '%';
+            $params[':buscar_nombre'] = $termino;
+            $params[':buscar_siglas'] = $termino;
         }
 
         if (!empty($filtros['liga_id'])) {
@@ -281,8 +283,10 @@ class Equipo{
         $params = [];
 
         if (!empty($filtros['buscar'])) {
-            $sql .= " AND (e.nombre LIKE :buscar OR e.siglas LIKE :buscar)";
-            $params[':buscar'] = '%' . trim($filtros['buscar']) . '%';
+            $sql .= " AND (e.nombre LIKE :buscar_nombre OR e.siglas LIKE :buscar_siglas)";
+            $termino = '%' . trim($filtros['buscar']) . '%';
+            $params[':buscar_nombre'] = $termino;
+            $params[':buscar_siglas'] = $termino;
         }
 
         if (!empty($filtros['liga_id'])) {
