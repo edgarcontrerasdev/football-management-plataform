@@ -368,14 +368,15 @@
                     'name' => 'organismo_id',
                     'label' => 'Selecciona un organismo',
                     'options' => $organismosDisponibles,
-                    'refresh_on_change' => true,
-                    'clear_filters' => ['liga_id']
+                    'dynamic_options_url' => BASE_URL . '/admin/index.php?page=equipos&action=ligasPorOrganismo',
+                    'target_select' => 'liga_id'
                 ];
                 $filtrosToolbox[] = [
                     'type' => 'select',
                     'name' => 'liga_id',
                     'label' => $organismoValido ? 'Selecciona una liga' : 'Primero selecciona un organismo',
-                    'options' => $ligasDisponibles
+                    'options' => $ligasDisponibles,
+                    'disabled' => !$organismoValido
                 ];
             } elseif ($rol === 'ORGANISMO') {
                 $filtrosToolbox[] = [
