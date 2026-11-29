@@ -166,6 +166,79 @@
             return $id ? (int) $id : null;
         }
 
+        /**
+         * Ligas que el usuario puede seleccionar en el listado de equipos.
+         * ADMIN tiene alcance global; ORGANISMO solo sus ligas gestoras;
+         * LIGA únicamente su propia liga.
+         */
+        private function ligasDisponiblesParaFiltro(): array
+        {
+            $rol = Auth::role();
+
+            if ($rol === 'ADMIN') {
+                $stmt = $this->db->query("
+                    SELECT id, nombre
+                    FROM tb_ligas
+                    ORDER BY nombre ASC
+                ");
+                return $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+            }
+
+            if ($rol === 'ORGANISMO') {
+                $organismoIds = $this->authorization->getScopedEntityIds('organismo') ?? [];
+                if (!$organismoIds) {
+                    return [];
+                }
+
+                $placeholders = [];
+                $params = [];
+                foreach (array_values($organismoIds) as $i => $organismoId) {
+                    $key = ':organismo_' . $i;
+                    $placeholders[] = $key;
+                    $params[$key] = (int) $organismoId;
+                }
+
+                $sql = "
+                    SELECT DISTINCT l.id, l.nombre
+                    FROM tb_ligas l
+                    INNER JOIN tb_liga_organismos lo ON lo.liga_id = l.id
+                    WHERE lo.organismo_id IN (" . implode(',', $placeholders) . ")
+                      AND lo.estado = 'activo'
+                      AND lo.es_gestor = 1
+                    ORDER BY l.nombre ASC
+                ";
+                $stmt = $this->db->prepare($sql);
+                $stmt->execute($params);
+                return $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+            }
+
+            if ($rol === 'LIGA') {
+                $ligaIds = $this->authorization->getScopedEntityIds('liga') ?? [];
+                if (!$ligaIds) {
+                    return [];
+                }
+
+                $placeholders = [];
+                $params = [];
+                foreach (array_values($ligaIds) as $i => $ligaId) {
+                    $key = ':liga_' . $i;
+                    $placeholders[] = $key;
+                    $params[$key] = (int) $ligaId;
+                }
+
+                $stmt = $this->db->prepare("
+                    SELECT id, nombre
+                    FROM tb_ligas
+                    WHERE id IN (" . implode(',', $placeholders) . ")
+                    ORDER BY nombre ASC
+                ");
+                $stmt->execute($params);
+                return $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+            }
+
+            return [];
+        }
+
         //listar equipos
         public function index(){
             //verificamos autenticacion
@@ -174,38 +247,63 @@
                 exit;
             }
 
-            // El listado general muestra entidades equipo.
-            // Los filtros de liga y estado pertenecen a sus relaciones,
-            // no a la tabla base tb_equipos.
+            $rol = Auth::role();
             $idsAutorizados = $this->equiposAutorizados();
+            $ligasDisponibles = $this->ligasDisponiblesParaFiltro();
+            $ligaIdSeleccionada = (int) ($_GET['liga_id'] ?? 0);
+
             $filtros = [
-                'buscar' => $_GET['buscar'] ?? null
+                'buscar' => trim((string) ($_GET['buscar'] ?? ''))
             ];
-            if ($idsAutorizados !== null) {
+
+            if ($rol === 'ADMIN') {
+                // El administrador global debe elegir una liga antes de consultar equipos.
+                if ($ligaIdSeleccionada > 0 && array_key_exists($ligaIdSeleccionada, $ligasDisponibles)) {
+                    $filtros['liga_id'] = $ligaIdSeleccionada;
+                } else {
+                    $filtros['ids'] = [];
+                }
+            } elseif ($rol === 'ORGANISMO') {
+                // El organismo puede consultar todas sus ligas o acotar a una de ellas.
+                $filtros['ids'] = $idsAutorizados ?? [];
+                if ($ligaIdSeleccionada > 0) {
+                    if (array_key_exists($ligaIdSeleccionada, $ligasDisponibles)) {
+                        $filtros['liga_id'] = $ligaIdSeleccionada;
+                    } else {
+                        $filtros['ids'] = [];
+                    }
+                }
+            } elseif ($idsAutorizados !== null) {
                 $filtros['ids'] = $idsAutorizados;
             }
 
-            // 🔹 Paginación
+            // Paginación y consulta respetan exactamente los mismos filtros.
             $total = $this->equipoModel->contar($filtros);
             $pagination = Pagination::paginate($total, 10);
-
-            // 🔹 Consulta de datos al modelo
             $equipos = $this->equipoModel->listar(
                 $filtros,
                 $pagination['limit'],
                 $pagination['offset']
             );
 
-            // 🔹Configuracion del Toolbox
+            $filtrosToolbox = [];
+            if (in_array($rol, ['ADMIN', 'ORGANISMO'], true)) {
+                $filtrosToolbox[] = [
+                    'type' => 'select',
+                    'name' => 'liga_id',
+                    'label' => $rol === 'ADMIN' ? 'Selecciona una liga' : 'Todas mis ligas',
+                    'options' => $ligasDisponibles
+                ];
+            }
+            $filtrosToolbox[] = [
+                'type' => 'search',
+                'name' => 'buscar',
+                'placeholder' => 'Buscar equipo'
+            ];
+
             $toolbox = [
-                'create' => Auth::role() === 'LIGA' ? 'index.php?page=equipos&action=create' : null,
-                'filters' => [
-                    [
-                        'type' => 'search',
-                        'name' => 'buscar',
-                        'placeholder' => 'Buscar equipo'
-                    ]
-                ]
+                'create' => $rol === 'LIGA' ? 'index.php?page=equipos&action=create' : null,
+                'filters' => $filtrosToolbox
             ];
 
             // 🔥 TABLA FINAL
