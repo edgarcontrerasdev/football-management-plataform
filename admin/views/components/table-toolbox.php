@@ -93,5 +93,5 @@
 </div>
 
 <?php startSection('scripts'); ?>
-<script src="<?= BASE_URL ?>/public/assets/js/admin/tables/table-toolbox.js"></script>
+<script src="<?= BASE_URL ?>/public/assets/js/admin/tables/table-toolbox.js?v=20261128-dynamic"></script>
 <?php endSection('scripts'); ?>
