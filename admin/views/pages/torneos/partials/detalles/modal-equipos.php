@@ -7,7 +7,7 @@
       <div class="modal-header bg-dark text-white">
         <h5 class="modal-title">
           Inscribir equipos al torneo
-          <small class="text-warning"><?= $torneo['nombre']; ?></small>
+          <small class="text-warning"><?= htmlspecialchars((string) $torneo['nombre'], ENT_QUOTES, 'UTF-8'); ?></small>
         </h5>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
       </div>
@@ -85,10 +85,10 @@
                             value="<?= $e['id']; ?>"
                             data-original="<?= $inscrito ? '1' : '0' ?>"
                              <?= $inscrito ? 'checked' : '' ?> >
-                        <img src="<?= $escudo; ?>" width="35" height="35" class="rounded" alt="escudo">
+                        <img src="<?= htmlspecialchars($escudo, ENT_QUOTES, 'UTF-8'); ?>" width="35" height="35" class="rounded" alt="escudo">
                         <div class="equipo-info">
-                            <div class="equipo-nombre" title="<?= $e['nombre']; ?>"> 
-                                <?= $e['nombre']; ?>
+                            <div class="equipo-nombre" title="<?= htmlspecialchars((string) $e['nombre'], ENT_QUOTES, 'UTF-8'); ?>"> 
+                                <?= htmlspecialchars((string) $e['nombre'], ENT_QUOTES, 'UTF-8'); ?>
                             </div>
                             <?php if ($inscrito): ?>
                                 <span class="badge estado-equipo bg-success">Inscrito</span>
