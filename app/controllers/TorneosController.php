@@ -600,7 +600,13 @@ class TorneosController{
 
         // 👉 SI YA EXISTE, SOLO SE ACTUALIZA
         $torneoId = (int) $_SESSION['wizard_torneo']['torneo_id'];
-        if (!$this->exigirTorneoEditable($torneoId, true)) return;
+        $torneoActual = $this->exigirTorneoEditable($torneoId, true);
+        if (!$torneoActual) return;
+        if ((int) $torneoActual['liga_temporada_id'] !== $ligaTemporadaId) {
+            http_response_code(409);
+            echo json_encode(['success' => false, 'message' => 'La liga y temporada de un torneo creado no se pueden cambiar desde el asistente.']);
+            return;
+        }
         $data['estado'] = 'PLANEADO';
 
         if (!$this->torneoModel->actualizar($torneoId, $data)) {
