@@ -114,11 +114,19 @@ class Router
          * ---------------------------------------------------------
          */
         if ($this->page === 'logout') {
+            Auth::start();
+
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST'
+                || !Auth::validateCsrfToken(
+                    $_POST['_csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null
+                )
+            ) {
+                http_response_code(403);
+                exit('Solicitud no válida. Actualiza la página e inténtalo nuevamente.');
+            }
 
             require_once ROOT_PATH . '/app/controllers/LoginController.php';
-
             (new LoginController())->logout();
-
             exit;
         }
 
@@ -128,6 +136,24 @@ class Router
          * ---------------------------------------------------------
          */
         Auth::requireLogin();
+
+        /*
+         * Protección CSRF global para todas las operaciones de escritura
+         * de los módulos administrativos.
+         */
+        if (in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
+            $csrfToken = $_POST['_csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
+
+            if (!Auth::validateCsrfToken(is_string($csrfToken) ? $csrfToken : null)) {
+                http_response_code(403);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode([
+                    'success' => false,
+                    'message' => 'La sesión de seguridad expiró o la solicitud no es válida. Actualiza la página e inténtalo nuevamente.'
+                ], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+        }
 
         /*
          * ---------------------------------------------------------
