@@ -107,13 +107,31 @@ class TorneosController{
         $torneo = $this->exigirTorneo($torneoId, $json);
         if (!$torneo) return null;
 
+        $motivoBloqueo = null;
         if (in_array(strtolower((string) ($torneo['estado'] ?? '')), ['finalizado', 'cancelado'], true)) {
+            $motivoBloqueo = 'El torneo está finalizado o cancelado y su historial ya no puede modificarse.';
+        } else {
+            $vigencia = $this->db->prepare("
+                SELECT t.estado AS estado_temporada, lt.estado AS estado_vinculacion
+                FROM tb_torneos tor
+                INNER JOIN tb_liga_temporadas lt ON lt.id = tor.liga_temporada_id
+                INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+                WHERE tor.id = :id
+                LIMIT 1
+            ");
+            $vigencia->execute([':id' => $torneoId]);
+            $estado = $vigencia->fetch(PDO::FETCH_ASSOC);
+            if (!$estado || $estado['estado_temporada'] !== 'activa' || $estado['estado_vinculacion'] !== 'activo') {
+                $motivoBloqueo = 'La temporada o la vinculación de la liga ya no está activa. El torneo se conserva como histórico.';
+            }
+        }
+
+        if ($motivoBloqueo !== null) {
             http_response_code(409);
-            $mensaje = 'El torneo está finalizado o cancelado y su historial ya no puede modificarse.';
             if ($json) {
-                echo json_encode(['success' => false, 'message' => $mensaje]);
+                echo json_encode(['success' => false, 'message' => $motivoBloqueo]);
             } else {
-                flashError($mensaje);
+                flashError($motivoBloqueo);
                 redirectRoute('torneos');
             }
             return null;
