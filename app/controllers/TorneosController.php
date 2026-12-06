@@ -443,6 +443,19 @@ class TorneosController{
         // La sustitución completa se ejecuta como una sola operación.
         try {
             $this->db->beginTransaction();
+
+            $bloqueoTorneo = $this->db->prepare("
+                SELECT estado FROM tb_torneos WHERE id = :id FOR UPDATE
+            ");
+            $bloqueoTorneo->execute([':id' => (int) $torneoId]);
+            $estadoTorneo = strtolower((string) $bloqueoTorneo->fetchColumn());
+            if ($estadoTorneo === '' || in_array($estadoTorneo, ['finalizado', 'cancelado'], true)) {
+                $this->db->rollBack();
+                http_response_code(409);
+                echo json_encode(['success' => false, 'msj' => 'El torneo ya no admite modificaciones.']);
+                return;
+            }
+
             $this->torneoModel->limpiarEquipos($torneoId);
             foreach ($equipoIds as $equipoId) {
                 $this->torneoModel->asignarEquipo((int) $torneoId, $equipoId);
