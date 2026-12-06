@@ -8,6 +8,32 @@ class Torneo{
         $this->pdo = $pdo;
     }
 
+    /**
+     * Confirma que el torneo siga editable cuando un UPDATE no reporta filas
+     * modificadas porque los valores enviados ya eran idénticos.
+     */
+    private function torneoSigueEditable(int $id): bool
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT 1
+            FROM tb_torneos tor
+            INNER JOIN tb_liga_temporadas lt ON lt.id = tor.liga_temporada_id
+            INNER JOIN tb_temporadas temp ON temp.id = lt.temporada_id
+            WHERE tor.id = :id
+              AND LOWER(tor.estado) NOT IN ('finalizado', 'cancelado')
+              AND lt.estado = 'activo'
+              AND temp.estado = 'activa'
+            LIMIT 1
+        ");
+        $stmt->execute([':id' => $id]);
+        return (bool) $stmt->fetchColumn();
+    }
+
+    private function confirmarActualizacion(PDOStatement $stmt, int $id): bool
+    {
+        return $stmt->rowCount() === 1 || $this->torneoSigueEditable($id);
+    }
+
     public function getAll(?array $ligaIds = null){
         $sql = "SELECT t.id, t.nombre, t.fecha_inicio, t.fecha_fin, t.estado, t.tipo,
                        l.id AS liga_id, l.nombre AS liga,
@@ -243,7 +269,7 @@ class Torneo{
             ':tipo' => $data['tipo'],
             ':id' => $id
         ]);
-        return $stmt->rowCount() === 1;
+        return $this->confirmarActualizacion($stmt, (int) $id);
     }
 
     public function actualizarStep2($id, $data)
@@ -269,7 +295,7 @@ class Torneo{
         $stmt = $this->pdo->prepare($sql);
         $data['id'] = $id;
         $stmt->execute($data);
-        return $stmt->rowCount() === 1;
+        return $this->confirmarActualizacion($stmt, (int) $id);
     }
 
     public function actualizarStep3($id, $data){
@@ -292,7 +318,7 @@ class Torneo{
         $stm = $this->pdo->prepare($sql);
         $data['id'] = $id;
         $stm->execute($data);
-        return $stm->rowCount() === 1;
+        return $this->confirmarActualizacion($stm, (int) $id);
     }
 
     public function actualizarStep4($id, $data)
@@ -315,7 +341,7 @@ class Torneo{
         $stmt = $this->pdo->prepare($sql);
         $data['id'] = $id;
         $stmt->execute($data);
-        return $stmt->rowCount() === 1;
+        return $this->confirmarActualizacion($stmt, (int) $id);
     }
 
     public function getBloquesDisponibles($ligaId, $temporadaId)
