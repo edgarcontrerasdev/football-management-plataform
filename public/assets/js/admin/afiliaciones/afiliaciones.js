@@ -4,7 +4,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const requestForm = document.getElementById('afiliacion-solicitar');
     const results = document.getElementById('af-resultados');
     const selected = document.getElementById('af-afiliado');
-    if (!searchForm || !results || !selected) return;
+    document.querySelectorAll('form[action*="action=responder"]').forEach(form => {\n        form.addEventListener('submit', async event => {\n            event.preventDefault();\n            const submitter = event.submitter;\n            if (submitter && submitter.value === 'rechazar' && !window.confirm('¿Rechazar esta solicitud de afiliación?')) return;\n            const data = new FormData(form);\n            if (submitter) data.set(submitter.name, submitter.value);\n            try {\n                const response = await fetch(form.action, {method:'POST', body:data, headers:{'Accept':'application/json'}});\n                const result = await response.json();\n                if (!response.ok || !result.success) throw new Error(result.message || 'No fue posible procesar la solicitud.');\n                const row = form.closest('tr'); if (row) row.remove();\n                window.alert(result.message);\n            } catch (error) { window.alert(error.message); }\n        });\n    });\n    if (!searchForm || !results || !selected) return;
 
     const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[ch]));
     let people = [];
