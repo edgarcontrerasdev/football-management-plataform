@@ -190,12 +190,12 @@
             <h6 class="mb-3">4. Bloques de Competencia</h6>
 
             <div class="form-check">
-                <input class="form-check-input" type="radio" name="tipo_bloques" checked>
+                <input class="form-check-input" type="radio" name="tipo_bloques" value="uno" checked>
                 <label class="form-check-label">Un solo bloque</label>
             </div>
 
             <div class="form-check">
-                <input class="form-check-input" type="radio" name="tipo_bloques">
+                <input class="form-check-input" type="radio" name="tipo_bloques" value="multiple">
                 <label class="form-check-label">Múltiples bloques</label>
             </div>
 
