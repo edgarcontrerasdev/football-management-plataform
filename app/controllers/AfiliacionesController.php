@@ -44,6 +44,36 @@ final class AfiliacionesController
         return [];
     }
 
+
+    private function ligasVisibles(): array
+    {
+        if (Auth::role() === 'LIGA') {
+            return array_map('intval', $this->authorization->getScopedEntityIds('liga') ?? []);
+        }
+        if (Auth::role() === 'ORGANISMO') {
+            $organismos = array_map('intval', $this->authorization->getScopedEntityIds('organismo') ?? []);
+            if (!$organismos) return [];
+            $marks = implode(',', array_fill(0, count($organismos), '?'));
+            $stmt = $this->db->prepare("
+                SELECT DISTINCT liga_id FROM tb_liga_organismos
+                WHERE organismo_id IN ($marks) AND estado = 'activo' AND es_gestor = 1
+            ");
+            $stmt->execute($organismos);
+            return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+        }
+        return [];
+    }
+
+    private function filtrarHistorial(array $afiliado): array
+    {
+        $ligas = $this->ligasVisibles();
+        $afiliado['afiliaciones'] = array_values(array_filter(
+            $afiliado['afiliaciones'] ?? [],
+            static fn(array $item): bool => in_array((int) ($item['liga_id'] ?? 0), $ligas, true)
+        ));
+        return $afiliado;
+    }
+
     private function puedeGestionarLiga(int $ligaId): bool
     {
         $rol = Auth::role();
@@ -78,11 +108,11 @@ final class AfiliacionesController
             $valor = trim((string) ($_GET['valor'] ?? ''));
             if (in_array($tipo, ['CURP', 'NUI'], true)) {
                 $resultado = $this->afiliadoModel->buscarPorIdentificador($tipo, $valor);
-                $this->json(['success' => true, 'resultados' => $resultado ? [$resultado] : []]);
+                $this->json(['success' => true, 'resultados' => $resultado ? [$this->filtrarHistorial($resultado)] : []]);
                 return;
             }
 
-            $resultados = $this->afiliadoModel->buscarPorNombre($valor);
+            $resultados = array_map([$this, 'filtrarHistorial'], $this->afiliadoModel->buscarPorNombre($valor));
             $this->json(['success' => true, 'resultados' => $resultados]);
         } catch (InvalidArgumentException $e) {
             $this->json(['success' => false, 'message' => $e->getMessage()], 422);
@@ -244,10 +274,10 @@ final class AfiliacionesController
                 $duplicada = $this->db->prepare("
                     SELECT id FROM tb_afiliaciones
                     WHERE afiliado_id = :afiliado AND liga_equipo_id = :participacion
-                      AND estado_afiliacion = 'activa'
+                      AND rol_id = :rol AND estado_afiliacion = 'activa'
                     LIMIT 1
                 ");
-                $duplicada->execute([':afiliado' => $solicitud['afiliado_id'], ':participacion' => $solicitud['liga_equipo_id']]);
+                $duplicada->execute([':afiliado' => $solicitud['afiliado_id'], ':participacion' => $solicitud['liga_equipo_id'], ':rol' => $solicitud['rol_id']]);
                 $existente = $duplicada->fetchColumn();
                 if ($existente) {
                     $afiliacionId = (int) $existente;
