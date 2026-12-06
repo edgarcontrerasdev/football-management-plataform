@@ -976,6 +976,51 @@
             }
         }
 
+
+        /**
+         * El usuario EQUIPO resuelve solicitudes de participación de su propio equipo.
+         */
+        public function resolverSolicitudParticipacion(): void
+        {
+            if (Auth::role() !== 'EQUIPO' || $_SERVER['REQUEST_METHOD'] !== 'POST') {
+                http_response_code(403);
+                view('403.php');
+                return;
+            }
+
+            $equipoId = (int) ($_POST['equipo_id'] ?? 0);
+            $ligaEquipoId = (int) ($_POST['liga_equipo_id'] ?? 0);
+            $decision = trim((string) ($_POST['decision'] ?? ''));
+
+            $ids = $this->equiposAutorizados();
+            if ($equipoId <= 0 || $ligaEquipoId <= 0 || !is_array($ids) || !in_array($equipoId, $ids, true)) {
+                http_response_code(403);
+                view('403.php');
+                return;
+            }
+
+            try {
+                $resuelto = $this->equipoModel->resolverSolicitudParticipacion(
+                    $ligaEquipoId,
+                    $equipoId,
+                    $decision,
+                    (int) Auth::id()
+                );
+
+                $_SESSION[$resuelto ? 'success' : 'error'] = $resuelto
+                    ? ($decision === 'aprobar'
+                        ? 'Autorizaste la participación del equipo en esta temporada.'
+                        : 'Rechazaste la solicitud de participación.')
+                    : 'La solicitud ya fue resuelta o no corresponde a este equipo.';
+            } catch (Throwable $e) {
+                error_log('Error al resolver solicitud de participación: ' . $e->getMessage());
+                $_SESSION['error'] = 'No fue posible resolver la solicitud. Intenta nuevamente.';
+            }
+
+            header('Location: index.php?page=equipo');
+            exit;
+        }
+
     }
     
     
