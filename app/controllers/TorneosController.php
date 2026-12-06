@@ -123,10 +123,11 @@ class TorneosController{
 
         //configuramos estados
         $estados = [
-            ''              => 'Todos',
-            'cerrados'      => 'Cerrados',
-            'activos'       => 'Activos',
-            'borrador'      => 'Borrador'
+            ''            => 'Todos',
+            'planeada'    => 'Planeados',
+            'activo'      => 'Activos',
+            'finalizado'  => 'Finalizados',
+            'cancelado'   => 'Cancelados'
         ];
 
         //configuramos filtros
@@ -154,7 +155,7 @@ class TorneosController{
                 [
                     'type'          => 'search',
                     'name'          => 'buscar',
-                    'placeholder'   => 'buscar temporada'
+                    'placeholder'   => 'buscar torneo'
                 ]
             ]
         ];
@@ -349,7 +350,7 @@ class TorneosController{
 
             'fixture' => $this->torneoModel->tieneFixture($id),
 
-            'activado' => ($torneo['estado'] === 'ACTIVO')
+            'activado' => (strtolower((string) $torneo['estado']) === 'activo')
         ];
 
         $equipos = $this->equipoModel->getByLiga($idLigaTorneo, (int) $torneo['temporada_id']);
