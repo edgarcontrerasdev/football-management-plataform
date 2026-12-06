@@ -980,7 +980,9 @@ class Liga
                 INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
                 WHERE le.id = :id AND lt.liga_id = :liga_id
                   AND e.liga_id = :liga_propietaria
-                  AND le.estado_participacion = 'pendiente' AND lt.estado = 'activo'
+                  AND le.estado_participacion = 'pendiente'
+                  AND lt.estado = 'activo'
+                  AND t.estado = 'activa'
                 FOR UPDATE
             ");
             $consulta->execute([
@@ -1073,6 +1075,7 @@ class Liga
                   AND lt.liga_id = :liga_id
                   AND e.liga_id = :liga_propietaria
                   AND lt.estado = 'activo'
+                  AND t.estado = 'activa'
                 FOR UPDATE
             ");
             $consulta->execute([
