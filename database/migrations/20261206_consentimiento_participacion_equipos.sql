@@ -5,5 +5,5 @@ ALTER TABLE tb_liga_equipos
     ADD COLUMN IF NOT EXISTS usuario_respuesta_id INT NULL AFTER usuario_solicitante_id,
     ADD COLUMN IF NOT EXISTS fecha_respuesta DATETIME NULL AFTER usuario_respuesta_id;
 
-CREATE INDEX idx_liga_equipos_consentimiento
-    ON tb_liga_equipos (equipo_id, estado_participacion, fecha_solicitud);
+ALTER TABLE tb_liga_equipos
+    ADD INDEX IF NOT EXISTS idx_liga_equipos_consentimiento (equipo_id, estado_participacion, fecha_solicitud);
