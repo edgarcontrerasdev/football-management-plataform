@@ -7,7 +7,11 @@ document.addEventListener('click', (event) => {
     if (!link) return;
 
     const message = link.dataset.confirm;
-    if (message && !window.confirm(message)) {
-        event.preventDefault();
-    }
+    if (message && !window.confirm(message)) event.preventDefault();
+});
+
+document.addEventListener('submit', (event) => {
+    const trigger = event.submitter;
+    const message = trigger?.dataset?.confirm;
+    if (message && !window.confirm(message)) event.preventDefault();
 });
