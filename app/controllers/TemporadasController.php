@@ -700,8 +700,8 @@ class TemporadasController{
             redirectRoute('temporadas');
         }
 
-        if (!in_array($temporada['estado'],['activa','finalizada'])) {
-            flashError('Solo se puede cerrar una temporada activa o finalizada.');
+        if ($temporada['estado'] !== 'finalizada') {
+            flashError('Solo se puede cerrar una temporada finalizada.');
             redirectRoute('temporadas');
         }
 
