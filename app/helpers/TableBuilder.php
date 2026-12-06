@@ -64,7 +64,7 @@ class TableBuilder{
     public function text($field, $title){
         $this->headers[] = $title;
         $this->columns[] = function($row) use ($field){
-            return $row[$field] ?? '';
+            return htmlspecialchars((string) ($row[$field] ?? ''), ENT_QUOTES, 'UTF-8');
         };
 
         return $this;
@@ -139,7 +139,7 @@ class TableBuilder{
             $value = $row[$field];
             $color = $colors[$value] ?? 'primary';
 
-            return '<span class="badge bg-'.$color.'">'.$value.'</span>';
+            return '<span class="badge bg-'.$color.'">'.htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8').'</span>';
 
         };
 
