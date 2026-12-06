@@ -199,9 +199,11 @@ class Torneo{
     public function eliminar($id){
         $sql = "UPDATE tb_torneos
                 SET estado = 'cancelado', updated_at = NOW()
-                WHERE id = :id";
+                WHERE id = :id
+                  AND LOWER(estado) NOT IN ('finalizado', 'cancelado')";
         $stm = $this->pdo->prepare($sql);
-        return $stm->execute([':id' => $id]);
+        $stm->execute([':id' => $id]);
+        return $stm->rowCount() === 1;
     }
 
     public function actualizar($id, $data)
@@ -229,7 +231,8 @@ class Torneo{
                     requiere_pagos = :requiere_pagos,
                     permite_invitados = :permite_invitados,
                     updated_at = NOW()
-                WHERE id = :id";
+                WHERE id = :id
+                  AND LOWER(estado) NOT IN ('finalizado', 'cancelado')";
 
         $stmt = $this->pdo->prepare($sql);
         $data['id'] = $id;
@@ -244,7 +247,8 @@ class Torneo{
             segunda_vuelta_puntos = :segunda_vuelta_puntos,
             permite_inconcluso = :permite_inconcluso,
             updated_at = NOW()
-        WHERE id = :id';
+        WHERE id = :id
+          AND LOWER(estado) NOT IN ('finalizado', 'cancelado')';
         $stm = $this->pdo->prepare($sql);
         $data['id'] = $id;
 
@@ -257,7 +261,8 @@ class Torneo{
                     tipo_bloques = :tipo_bloques,
                     comparte_bloques = :comparte_bloques,
                     updated_at = NOW()
-                WHERE id = :id";
+                WHERE id = :id
+                  AND LOWER(estado) NOT IN ('finalizado', 'cancelado')";
 
         $stmt = $this->pdo->prepare($sql);
 
