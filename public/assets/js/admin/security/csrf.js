@@ -79,4 +79,21 @@
 
         return originalFetch(resource, { ...options, method, headers, body });
     };
+
+    // Compatibilidad con peticiones jQuery AJAX existentes.
+    if (window.jQuery && typeof window.jQuery.ajaxPrefilter === 'function') {
+        window.jQuery.ajaxPrefilter((options, originalOptions, jqXHR) => {
+            const method = String(options.type || options.method || 'GET').toUpperCase();
+            if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) return;
+
+            jqXHR.setRequestHeader('X-CSRF-TOKEN', token);
+            jqXHR.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+
+            if (options.data instanceof FormData || options.data instanceof URLSearchParams) {
+                options.data.set('_csrf_token', token);
+            } else if (options.data && typeof options.data === 'object') {
+                options.data._csrf_token = token;
+            }
+        });
+    }
 })();
