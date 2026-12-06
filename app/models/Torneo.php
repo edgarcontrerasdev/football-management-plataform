@@ -102,13 +102,20 @@ class Torneo{
     public function crear($data)
     {
         $sql = "INSERT INTO tb_torneos
-                (liga_temporada_id, liga_competencia_id, nombre, tipo, estado, created_at)
-                VALUES (:liga_temporada_id, :liga_competencia_id, :nombre, :tipo, :estado, NOW())";
+                    (liga_temporada_id, liga_competencia_id, nombre, tipo, estado, created_at)
+                SELECT :liga_temporada_id, :liga_competencia_id, :nombre, :tipo, :estado, NOW()
+                FROM tb_liga_temporadas lt
+                INNER JOIN tb_temporadas temp ON temp.id = lt.temporada_id
+                WHERE lt.id = :liga_temporada_filter
+                  AND lt.estado = 'activo'
+                  AND temp.estado = 'activa'
+                LIMIT 1";
 
         $stmt = $this->pdo->prepare($sql);
+        $data['liga_temporada_filter'] = (int) $data['liga_temporada_id'];
         $stmt->execute($data);
 
-        return $this->pdo->lastInsertId();
+        return $stmt->rowCount() === 1 ? (int) $this->pdo->lastInsertId() : false;
     }
 
     public function contar($filtros = []){
@@ -200,7 +207,15 @@ class Torneo{
         $sql = "UPDATE tb_torneos
                 SET estado = 'cancelado', updated_at = NOW()
                 WHERE id = :id
-                  AND LOWER(estado) NOT IN ('finalizado', 'cancelado')";
+                  AND LOWER(estado) NOT IN ('finalizado', 'cancelado')
+                  AND EXISTS (
+                      SELECT 1
+                      FROM tb_liga_temporadas lt
+                      INNER JOIN tb_temporadas temp ON temp.id = lt.temporada_id
+                      WHERE lt.id = tb_torneos.liga_temporada_id
+                        AND lt.estado = 'activo'
+                        AND temp.estado = 'activa'
+                  )";
         $stm = $this->pdo->prepare($sql);
         $stm->execute([':id' => $id]);
         return $stm->rowCount() === 1;
@@ -213,13 +228,22 @@ class Torneo{
                     tipo = :tipo,
                     updated_at = NOW()
                 WHERE id = :id
-                  AND LOWER(estado) NOT IN ('cancelado', 'finalizado')";
+                  AND LOWER(estado) NOT IN ('cancelado', 'finalizado')
+                  AND EXISTS (
+                      SELECT 1
+                      FROM tb_liga_temporadas lt
+                      INNER JOIN tb_temporadas temp ON temp.id = lt.temporada_id
+                      WHERE lt.id = tb_torneos.liga_temporada_id
+                        AND lt.estado = 'activo'
+                        AND temp.estado = 'activa'
+                  )";
         $stmt = $this->pdo->prepare($sql);
-        return $stmt->execute([
+        $stmt->execute([
             ':nombre' => $data['nombre'],
             ':tipo' => $data['tipo'],
             ':id' => $id
         ]);
+        return $stmt->rowCount() === 1;
     }
 
     public function actualizarStep2($id, $data)
@@ -232,12 +256,20 @@ class Torneo{
                     permite_invitados = :permite_invitados,
                     updated_at = NOW()
                 WHERE id = :id
-                  AND LOWER(estado) NOT IN ('finalizado', 'cancelado')";
+                  AND LOWER(estado) NOT IN ('finalizado', 'cancelado')
+                  AND EXISTS (
+                      SELECT 1
+                      FROM tb_liga_temporadas lt
+                      INNER JOIN tb_temporadas temp ON temp.id = lt.temporada_id
+                      WHERE lt.id = tb_torneos.liga_temporada_id
+                        AND lt.estado = 'activo'
+                        AND temp.estado = 'activa'
+                  )";
 
         $stmt = $this->pdo->prepare($sql);
         $data['id'] = $id;
-
-        return $stmt->execute($data);
+        $stmt->execute($data);
+        return $stmt->rowCount() === 1;
     }
 
     public function actualizarStep3($id, $data){
@@ -248,11 +280,19 @@ class Torneo{
             permite_inconcluso = :permite_inconcluso,
             updated_at = NOW()
         WHERE id = :id
-          AND LOWER(estado) NOT IN ('finalizado', 'cancelado')";
+          AND LOWER(estado) NOT IN ('finalizado', 'cancelado')
+          AND EXISTS (
+              SELECT 1
+              FROM tb_liga_temporadas lt
+              INNER JOIN tb_temporadas temp ON temp.id = lt.temporada_id
+              WHERE lt.id = tb_torneos.liga_temporada_id
+                AND lt.estado = 'activo'
+                AND temp.estado = 'activa'
+          )";
         $stm = $this->pdo->prepare($sql);
         $data['id'] = $id;
-
-        return $stm->execute($data);
+        $stm->execute($data);
+        return $stm->rowCount() === 1;
     }
 
     public function actualizarStep4($id, $data)
@@ -262,13 +302,20 @@ class Torneo{
                     comparte_bloques = :comparte_bloques,
                     updated_at = NOW()
                 WHERE id = :id
-                  AND LOWER(estado) NOT IN ('finalizado', 'cancelado')";
+                  AND LOWER(estado) NOT IN ('finalizado', 'cancelado')
+                  AND EXISTS (
+                      SELECT 1
+                      FROM tb_liga_temporadas lt
+                      INNER JOIN tb_temporadas temp ON temp.id = lt.temporada_id
+                      WHERE lt.id = tb_torneos.liga_temporada_id
+                        AND lt.estado = 'activo'
+                        AND temp.estado = 'activa'
+                  )";
 
         $stmt = $this->pdo->prepare($sql);
-
         $data['id'] = $id;
-
-        return $stmt->execute($data);
+        $stmt->execute($data);
+        return $stmt->rowCount() === 1;
     }
 
     public function getBloquesDisponibles($ligaId, $temporadaId)
