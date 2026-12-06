@@ -213,7 +213,7 @@ class Torneo{
                     tipo = :tipo,
                     updated_at = NOW()
                 WHERE id = :id
-                  AND estado NOT IN ('cancelado', 'finalizado')";
+                  AND LOWER(estado) NOT IN ('cancelado', 'finalizado')";
         $stmt = $this->pdo->prepare($sql);
         return $stmt->execute([
             ':nombre' => $data['nombre'],
