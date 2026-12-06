@@ -283,29 +283,46 @@ final class AfiliacionesController
             return;
         }
 
-        $existente = $this->db->prepare("
-            SELECT id
-            FROM tb_afiliaciones
-            WHERE afiliado_id = :afiliado
-              AND liga_equipo_id = :participacion
-              AND rol_id = :rol
-              AND (estado_afiliacion = 'activa' OR estado_tramite = 'en_proceso')
-            LIMIT 1
-        ");
-        $existente->execute([
-            ':afiliado' => $afiliadoId,
-            ':participacion' => $ligaEquipoId,
-            ':rol' => $rolId
-        ]);
-        if ($existente->fetchColumn()) {
-            $this->json([
-                'success' => false,
-                'message' => 'Esta persona ya tiene una afiliación activa o un trámite en proceso para ese rol y participación.'
-            ], 409);
-            return;
-        }
-
         try {
+            $this->db->beginTransaction();
+
+            // Serializa solicitudes y autorizaciones para la misma persona.
+            $bloqueoAfiliado = $this->db->prepare("
+                SELECT id
+                FROM tb_afiliados
+                WHERE id = :id AND estado = 'activo'
+                FOR UPDATE
+            ");
+            $bloqueoAfiliado->execute([':id' => $afiliadoId]);
+            if (!$bloqueoAfiliado->fetchColumn()) {
+                $this->db->rollBack();
+                $this->json(['success' => false, 'message' => 'El afiliado ya no está disponible.'], 422);
+                return;
+            }
+
+            $existente = $this->db->prepare("
+                SELECT id
+                FROM tb_afiliaciones
+                WHERE afiliado_id = :afiliado
+                  AND liga_equipo_id = :participacion
+                  AND rol_id = :rol
+                  AND (estado_afiliacion = 'activa' OR estado_tramite = 'en_proceso')
+                LIMIT 1
+            ");
+            $existente->execute([
+                ':afiliado' => $afiliadoId,
+                ':participacion' => $ligaEquipoId,
+                ':rol' => $rolId
+            ]);
+            if ($existente->fetchColumn()) {
+                $this->db->rollBack();
+                $this->json([
+                    'success' => false,
+                    'message' => 'Esta persona ya tiene una afiliación activa o un trámite en proceso para ese rol y participación.'
+                ], 409);
+                return;
+            }
+
             $insert = $this->db->prepare("
                 INSERT INTO tb_autorizaciones_afiliacion_equipo
                     (equipo_id, liga_equipo_id, afiliado_id, rol_id, usuario_solicitante_id, rol_solicitante, estado)
@@ -319,12 +336,19 @@ final class AfiliacionesController
                 ':usuario' => Auth::id(),
                 ':rol_usuario' => Auth::role()
             ]);
-            $this->json(['success' => true, 'message' => 'Solicitud enviada al equipo para su autorización.', 'solicitud_id' => (int) $this->db->lastInsertId()], 201);
+            $solicitudId = (int) $this->db->lastInsertId();
+            $this->db->commit();
+            $this->json(['success' => true, 'message' => 'Solicitud enviada al equipo para su autorización.', 'solicitud_id' => $solicitudId], 201);
         } catch (PDOException $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
             if ($e->getCode() === '23000') {
                 $this->json(['success' => false, 'message' => 'Ya existe una solicitud pendiente para esta persona, participación y rol.'], 409);
                 return;
             }
+            error_log('AfiliacionesController::solicitar: ' . $e->getMessage());
+            $this->json(['success' => false, 'message' => 'No fue posible registrar la solicitud.'], 500);
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
             error_log('AfiliacionesController::solicitar: ' . $e->getMessage());
             $this->json(['success' => false, 'message' => 'No fue posible registrar la solicitud.'], 500);
         }
@@ -379,6 +403,31 @@ final class AfiliacionesController
 
         $this->db->beginTransaction();
         try {
+            // Leer primero la persona para tomar los bloqueos siempre en el
+            // mismo orden que solicitar(): afiliado y después autorización.
+            $referencia = $this->db->prepare("
+                SELECT afiliado_id
+                FROM tb_autorizaciones_afiliacion_equipo
+                WHERE id = :id
+            ");
+            $referencia->execute([':id' => $solicitudId]);
+            $afiliadoBloqueoId = (int) $referencia->fetchColumn();
+            if ($afiliadoBloqueoId <= 0) {
+                $this->db->rollBack();
+                $this->json(['success' => false, 'message' => 'La solicitud no existe.'], 404);
+                return;
+            }
+
+            $bloqueoAfiliado = $this->db->prepare("
+                SELECT id FROM tb_afiliados WHERE id = :id FOR UPDATE
+            ");
+            $bloqueoAfiliado->execute([':id' => $afiliadoBloqueoId]);
+            if (!$bloqueoAfiliado->fetchColumn()) {
+                $this->db->rollBack();
+                $this->json(['success' => false, 'message' => 'La persona asociada a la solicitud ya no existe.'], 409);
+                return;
+            }
+
             $stmt = $this->db->prepare("
                 SELECT * FROM tb_autorizaciones_afiliacion_equipo
                 WHERE id = :id FOR UPDATE
