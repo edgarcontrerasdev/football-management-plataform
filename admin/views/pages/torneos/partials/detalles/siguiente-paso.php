@@ -24,6 +24,14 @@ if (empty($progreso['equipos'])) {
     $pasoIcono = 'fas fa-calendar-alt';
     $pasoAccion = 'fixture';
 }
+
+if (empty($puedeGestionar)) {
+    $pasoNumero = 6;
+    $pasoTitulo = 'Consulta histórica';
+    $pasoDescripcion = 'La configuración y los resultados se conservan para consulta. Este torneo ya no admite modificaciones.';
+    $pasoIcono = 'fas fa-archive';
+    $pasoAccion = null;
+}
 ?>
 
 <div class="card mb-4 siguiente-paso-card">
@@ -52,7 +60,9 @@ if (empty($progreso['equipos'])) {
         </div>
 
         <div>
-            <?php if ($pasoAccion === 'equipos'): ?>
+            <?php if (empty($puedeGestionar)): ?>
+                <span class="text-muted small">Solo consulta</span>
+            <?php elseif ($pasoAccion === 'equipos'): ?>
                 <button class="btn btn-primary btnAbrirEquipos" data-torneo="<?= $torneo['id'] ?>">
                     Inscribir equipos
                 </button>
