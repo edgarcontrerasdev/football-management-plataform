@@ -641,14 +641,14 @@ class TemporadasController{
             redirectRoute('temporadas');        //redirigimos a temporas->index
         }
 
-        //verificamos que no venga vacio el ID 
-        if (empty($_GET['id'])) {
+        // El identificador viaja en el cuerpo POST junto con el token CSRF.
+        $id = (int) ($_POST['id'] ?? 0);
+        if ($id <= 0) {
             flashError('No se recibio el ID de la temporada');
-            redirectRoute('temporadas');        //rederigimos a temporadas->index
+            redirectRoute('temporadas');
         }
 
-        //obtenemos el id de la temporada y la buscamos en la base de datos
-        $id = (int) $_POST['id'];
+        // Obtenemos la temporada y validamos su ámbito antes de modificarla.
         $temporada = $this->temporadaModel->getById($id);
         $this->exigirGestionTemporada($temporada);
 
