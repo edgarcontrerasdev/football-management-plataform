@@ -68,16 +68,13 @@ if (empty($puedeGestionar)) {
                 </button>
 
             <?php elseif ($pasoAccion === 'bloques'): ?>
-                <a href="/admin/torneos/<?= $torneo['id'] ?>/bloques"
-                   class="btn btn-primary">
+                <button type="button" class="btn btn-primary"
+                        data-bs-toggle="modal" data-bs-target="#modalBloque">
                     Configurar bloques
-                </a>
+                </button>
 
             <?php elseif ($pasoAccion === 'fixture'): ?>
-                <a href="/admin/torneos/<?= $torneo['id'] ?>/fixture"
-                   class="btn btn-primary">
-                    Generar fixture
-                </a>
+                <span class="text-muted small">Módulo de fixture pendiente de desarrollo</span>
 
             <?php else: ?>
                 <button class="btn btn-success">
