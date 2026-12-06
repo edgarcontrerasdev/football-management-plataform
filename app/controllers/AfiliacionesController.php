@@ -283,6 +283,28 @@ final class AfiliacionesController
             return;
         }
 
+        $existente = $this->db->prepare("
+            SELECT id
+            FROM tb_afiliaciones
+            WHERE afiliado_id = :afiliado
+              AND liga_equipo_id = :participacion
+              AND rol_id = :rol
+              AND (estado_afiliacion = 'activa' OR estado_tramite = 'en_proceso')
+            LIMIT 1
+        ");
+        $existente->execute([
+            ':afiliado' => $afiliadoId,
+            ':participacion' => $ligaEquipoId,
+            ':rol' => $rolId
+        ]);
+        if ($existente->fetchColumn()) {
+            $this->json([
+                'success' => false,
+                'message' => 'Esta persona ya tiene una afiliación activa o un trámite en proceso para ese rol y participación.'
+            ], 409);
+            return;
+        }
+
         try {
             $insert = $this->db->prepare("
                 INSERT INTO tb_autorizaciones_afiliacion_equipo
