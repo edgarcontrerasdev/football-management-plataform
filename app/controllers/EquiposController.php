@@ -938,8 +938,8 @@
                 if ($ligaId !== null) {
                     $stmtInscripcion = $this->db->prepare("
                         INSERT INTO tb_liga_equipos
-                            (liga_temporada_id, equipo_id, estado_participacion, fecha_solicitud)
-                        SELECT lt.id, :equipo_id, 'pendiente', NOW()
+                            (liga_temporada_id, equipo_id, estado_participacion, fecha_solicitud, usuario_solicitante_id)
+                        SELECT lt.id, :equipo_id, 'pendiente', NOW(), :usuario_id
                         FROM tb_liga_temporadas lt
                         WHERE lt.liga_id = :liga_id
                           AND lt.temporada_id = :temporada_id
@@ -948,6 +948,7 @@
                     ");
                     $stmtInscripcion->execute([
                         ':equipo_id' => $equipoId,
+                        ':usuario_id' => (int) Auth::id(),
                         ':liga_id' => $ligaId,
                         ':temporada_id' => $temporadaId
                     ]);
