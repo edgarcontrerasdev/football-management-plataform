@@ -50,10 +50,9 @@
                 </p>
 
                 <?php if ($progreso['bloques']): ?>
-                    <a href="/admin/torneos/<?= $torneo['id'] ?>/fixture"
-                       class="btn btn-outline-primary btn-sm">
-                        <?= !empty($puedeGestionar) ? 'Ir al fixture' : 'Consultar fixture' ?>
-                    </a>
+                    <button class="btn btn-outline-secondary btn-sm" disabled>
+                        Fixture pendiente de desarrollo
+                    </button>
                 <?php else: ?>
                     <button class="btn btn-outline-secondary btn-sm" disabled>
                         Requiere bloques
