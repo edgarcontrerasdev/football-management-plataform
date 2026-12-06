@@ -157,7 +157,7 @@ class TorneosController{
 
         //configuramos toolbox
         $toolbox =[
-            'create'    =>  ($this->idsLigasAutorizadas() === null || !empty($this->idsLigasAutorizadas())) ? 'index.php?page=torneos&action=create' : null,
+            'create'    =>  (Auth::role() === 'LIGA' && !empty($this->idsLigasAutorizadas())) ? 'index.php?page=torneos&action=create' : null,
             'filters'   =>  [
                  [
                     'type'      =>  'select',
@@ -236,6 +236,11 @@ class TorneosController{
 
     public function create(){
         if (!Auth::check()) { redirectRoute('login'); }
+        if (Auth::role() !== 'LIGA' || empty($this->authorization->getScopedEntityIds('liga'))) {
+            http_response_code(403);
+            view('403.php');
+            return;
+        }
         unset($_SESSION['wizard_torneo']);
 
         $this->ligaModel = new Liga($this->db);
