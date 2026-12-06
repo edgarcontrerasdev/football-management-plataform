@@ -395,13 +395,8 @@ class TemporadasController{
             redirectRoute('temporadas');
         }
 
-        if ($temporada['estado'] === 'cerrada') {
-            flashError('No se puede editar una temporada cerrada.');
-            redirectRoute('temporadas');
-        }
-
-        if ($temporada['estado'] === 'activa') {
-            flashError('No se puede editar una temporada activa.');
+        if (!in_array($temporada['estado'], ['borrador', 'planeada'], true)) {
+            flashError('Solo se pueden editar temporadas en borrador o planeadas.');
             redirectRoute('temporadas');
         }
 
@@ -439,8 +434,8 @@ class TemporadasController{
             redirectRoute('temporadas');
         }
 
-        if (in_array($temporadaActual['estado'], ['finalizada', 'cerrada'])) {
-            flashError('No se puede actualizar una temporada finalizada o cerrada.');
+        if (!in_array($temporadaActual['estado'], ['borrador', 'planeada'], true)) {
+            flashError('Solo se pueden actualizar temporadas en borrador o planeadas.');
             redirectRoute('temporadas');
         }
 
@@ -609,7 +604,8 @@ class TemporadasController{
         $puedeGestionarTemporada = $this->puedeGestionarTemporada($temporada);
         $puedeGestionarParticipantes = ($temporada['ambito_tipo'] ?? '') === 'organismo'
             && (Auth::user()['rol_clave'] ?? '') === 'ORGANISMO'
-            && $this->authorization->hasScope('organismo', (int) $temporada['organismo_id']);
+            && $this->authorization->hasScope('organismo', (int) $temporada['organismo_id'])
+            && !in_array($temporada['estado'], ['finalizada', 'cerrada'], true);
         $ligasParticipantes = ($temporada['ambito_tipo'] ?? '') === 'organismo'
             ? $this->temporadaModel->listarLigasParticipantes((int) $temporada['id'])
             : [];
