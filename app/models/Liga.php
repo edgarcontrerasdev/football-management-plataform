@@ -814,16 +814,18 @@ class Liga
     /**
      * Lista entidades equipo que todavía no están inscritas en esa temporada de liga.
      */
-    public function listarEquiposDisponibles(int $ligaId, int $temporadaId): array
+    public function listarEquiposDisponibles(int $ligaId, int $temporadaId, bool $incluirEquiposExternos = false): array
     {
-        $stmt = $this->pdo->prepare("
+        $filtroPropietario = $incluirEquiposExternos ? '' : 'AND e.liga_id = :liga_propietaria';
+        $sql = "
             SELECT e.id, e.nombre, e.siglas, e.escudo,
                    COALESCE(NULLIF(et.nombre_mostrado, ''), e.nombre) AS nombre_temporada,
                    COALESCE(NULLIF(et.siglas, ''), e.siglas) AS siglas_temporada
             FROM tb_equipos e
             LEFT JOIN tb_equipo_temporadas et
                 ON et.equipo_id = e.id AND et.temporada_id = :temporada_join
-            WHERE e.liga_id = :liga_propietaria
+            WHERE 1 = 1
+              {$filtroPropietario}
               AND NOT EXISTS (
                 SELECT 1
                 FROM tb_liga_temporadas lt
@@ -834,13 +836,17 @@ class Liga
                   AND le.equipo_id = e.id
             )
             ORDER BY nombre_temporada ASC
-        ");
-        $stmt->execute([
+        ";
+        $params = [
             ':temporada_join' => $temporadaId,
-            ':liga_propietaria' => $ligaId,
             ':liga_id' => $ligaId,
             ':temporada_filter' => $temporadaId
-        ]);
+        ];
+        if (!$incluirEquiposExternos) {
+            $params[':liga_propietaria'] = $ligaId;
+        }
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
@@ -865,14 +871,24 @@ class Liga
         $this->pdo->beginTransaction();
         try {
             $equipo = $this->pdo->prepare("
-                SELECT nombre
+                SELECT nombre, liga_id
                 FROM tb_equipos
-                WHERE id = :id AND liga_id = :liga_id
+                WHERE id = :id
                 LIMIT 1
                 FOR UPDATE
             ");
-            $equipo->execute([':id' => $equipoId, ':liga_id' => $ligaId]);
-            $equipoNombre = $equipo->fetchColumn();
+            $equipo->execute([':id' => $equipoId]);
+            $equipoRegistro = $equipo->fetch(PDO::FETCH_ASSOC);
+            $equipoNombre = $equipoRegistro['nombre'] ?? false;
+
+            // La inscripción directa solo corresponde a la liga propietaria.
+            // Un organismo gestor puede solicitar equipos externos, siempre pendientes de consentimiento.
+            if (
+                !$equipoRegistro
+                || ($estadoInicial === 'activo' && (int) $equipoRegistro['liga_id'] !== $ligaId)
+            ) {
+                throw new InvalidArgumentException('La liga solo puede inscribir directamente equipos de su propiedad.');
+            }
 
             $temporada = $this->pdo->prepare("SELECT temporada FROM tb_temporadas WHERE id = :id");
             $temporada->execute([':id' => $temporadaId]);
