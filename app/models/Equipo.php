@@ -87,7 +87,10 @@ class Equipo{
     }
 
     public function getByTorneo($torneoId){
-        $sql = "SELECT * FROM tb_torneo_equipos te WHERE te.torneo_id = :torneoId";
+        $sql = "SELECT *
+                FROM tb_torneo_equipos te
+                WHERE te.torneo_id = :torneoId
+                  AND te.estado_inscripcion <> 'retirado'";
         $stm = $this->pdo->prepare($sql);
         $stm->execute([':torneoId' => $torneoId]);
         return $stm->fetchAll(PDO::FETCH_ASSOC);
