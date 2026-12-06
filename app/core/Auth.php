@@ -36,6 +36,8 @@ class Auth
          * Regeneramos el ID únicamente al iniciar sesión.
          */
         session_regenerate_id(true);
+        // El token preautenticación no debe reutilizarse en la sesión autenticada.
+        unset($_SESSION['_csrf_token']);
 
         $_SESSION['user'] = [
             'id'          => (int) $user['id'],
