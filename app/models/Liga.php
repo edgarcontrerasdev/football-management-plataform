@@ -852,10 +852,14 @@ class Liga
         int $temporadaId,
         int $equipoId,
         ?string $numeroRegistro = null,
-        int $usuarioId = 0
+        int $usuarioId = 0,
+        string $estadoInicial = 'pendiente'
     ): bool {
         if ($usuarioId <= 0) {
-            throw new InvalidArgumentException('No se identificó al usuario responsable de la solicitud.');
+            throw new InvalidArgumentException('No se identificó al usuario responsable de la inscripción.');
+        }
+        if (!in_array($estadoInicial, ['activo', 'pendiente'], true)) {
+            throw new InvalidArgumentException('Estado inicial de participación no válido.');
         }
 
         $this->pdo->beginTransaction();
@@ -865,17 +869,19 @@ class Liga
                 FROM tb_equipos
                 WHERE id = :id AND liga_id = :liga_id
                 LIMIT 1
+                FOR UPDATE
             ");
             $equipo->execute([':id' => $equipoId, ':liga_id' => $ligaId]);
             $equipoNombre = $equipo->fetchColumn();
+
             $temporada = $this->pdo->prepare("SELECT temporada FROM tb_temporadas WHERE id = :id");
             $temporada->execute([':id' => $temporadaId]);
             $temporadaNombre = $temporada->fetchColumn();
+
             if (!$equipoNombre || !$temporadaNombre) {
                 throw new InvalidArgumentException('El equipo o la temporada no existe o no pertenece a esta liga.');
             }
 
-            // Evita solicitudes repetidas y conserva el registro histórico existente.
             $duplicado = $this->pdo->prepare("
                 SELECT le.id
                 FROM tb_liga_temporadas lt
@@ -898,18 +904,28 @@ class Liga
 
             $stmt = $this->pdo->prepare("
                 INSERT INTO tb_liga_equipos (
-                    liga_temporada_id, equipo_id, numero_registro, fecha_solicitud
+                    liga_temporada_id, equipo_id, numero_registro,
+                    estado_participacion, fecha_solicitud, fecha_alta,
+                    usuario_solicitante_id
                 )
-                SELECT lt.id, :equipo_id, :numero_registro, NOW()
+                SELECT lt.id, :equipo_id, :numero_registro,
+                       :estado, NOW(),
+                       CASE WHEN :estado_fecha = 'activo' THEN NOW() ELSE NULL END,
+                       :usuario_id
                 FROM tb_liga_temporadas lt
+                INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
                 WHERE lt.liga_id = :liga_id
                   AND lt.temporada_id = :temporada_id
                   AND lt.estado = 'activo'
+                  AND t.estado = 'activa'
                 LIMIT 1
             ");
             $stmt->execute([
                 ':equipo_id' => $equipoId,
                 ':numero_registro' => $numeroRegistro,
+                ':estado' => $estadoInicial,
+                ':estado_fecha' => $estadoInicial,
+                ':usuario_id' => $usuarioId,
                 ':liga_id' => $ligaId,
                 ':temporada_id' => $temporadaId
             ]);
@@ -918,17 +934,25 @@ class Liga
                 return false;
             }
 
+            $accion = $estadoInicial === 'activo'
+                ? 'inscripcion_directa_equipo'
+                : 'solicitud_inscripcion_equipo';
+            $descripcion = $estadoInicial === 'activo'
+                ? 'La liga registró directamente al equipo en la temporada.'
+                : 'El organismo gestor solicitó la participación del equipo; queda pendiente de consentimiento.';
             $historial = $this->pdo->prepare("
                 INSERT INTO tb_liga_historial
                     (liga_id, usuario_id, accion, campo, valor_anterior, valor_nuevo, descripcion)
-                VALUES (:liga_id, :usuario_id, 'solicitud_inscripcion_equipo', 'equipo_temporada', NULL, :nuevo, :descripcion)
+                VALUES (:liga_id, :usuario_id, :accion, 'equipo_temporada', NULL, :nuevo, :descripcion)
             ");
             $historial->execute([
                 ':liga_id' => $ligaId,
                 ':usuario_id' => $usuarioId,
+                ':accion' => $accion,
                 ':nuevo' => $equipoNombre . ' / ' . $temporadaNombre,
-                ':descripcion' => 'Se solicitó inscribir un equipo en una temporada de la liga.'
+                ':descripcion' => $descripcion
             ]);
+
             $this->pdo->commit();
             return true;
         } catch (Throwable $e) {
@@ -936,7 +960,6 @@ class Liga
             throw $e;
         }
     }
-
 
     /**
      * Resuelve una solicitud pendiente de inscripción, limitada a la liga indicada.
