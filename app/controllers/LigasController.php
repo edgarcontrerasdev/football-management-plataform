@@ -265,9 +265,7 @@ class LigasController
             $errors[] = 'Las siglas no pueden superar los 30 caracteres.';
         }
 
-        if (Auth::role() === 'LIGA') {
-            $data['estado'] = (string) ($liga['estado'] ?? 'activo');
-        } elseif (!in_array($data['estado'], ['activo', 'inactivo', 'suspendido'], true)) {
+        if (!in_array($data['estado'], ['activo', 'inactivo', 'suspendido'], true)) {
             $errors[] = 'El estado seleccionado no es válido.';
         }
 
