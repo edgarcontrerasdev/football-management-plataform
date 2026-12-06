@@ -387,10 +387,10 @@ class TorneosController{
         ");
         $vigenciaTorneo->execute([':id' => (int) $id]);
         $estadosVigencia = $vigenciaTorneo->fetch(PDO::FETCH_ASSOC) ?: [];
-        $puedeGestionar = $this->puedeGestionarLiga($idLigaTorneo)
-            && !in_array(strtolower((string) ($torneo['estado'] ?? '')), ['finalizado', 'cancelado'], true)
-            && ($estadosVigencia['estado_temporada'] ?? '') === 'activa'
-            && ($estadosVigencia['estado_vinculacion'] ?? '') === 'activo';
+        $esHistorico = in_array(strtolower((string) ($torneo['estado'] ?? '')), ['finalizado', 'cancelado'], true)
+            || ($estadosVigencia['estado_temporada'] ?? '') !== 'activa'
+            || ($estadosVigencia['estado_vinculacion'] ?? '') !== 'activo';
+        $puedeGestionar = $this->puedeGestionarLiga($idLigaTorneo) && !$esHistorico;
 
          /**
          * CALCULAR PROGRESO DEL TORNEO
