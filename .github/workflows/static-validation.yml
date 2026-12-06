@@ -1,0 +1,47 @@
+name: AFEC-LAP - Validación estática
+
+on:
+  push:
+    branches:
+      - feature/gobernanza-historicos-afec
+  pull_request:
+    branches:
+      - feature/gobernanza-historicos-afec
+
+permissions:
+  contents: read
+
+jobs:
+  php-and-js-lint:
+    name: Sintaxis PHP y JavaScript
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v4
+
+      - name: Configurar PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: none
+
+      - name: Validar sintaxis PHP
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
+            php -l "$file"
+          done < <(find . -type f -name '*.php' -not -path './vendor/*' -print0)
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Validar sintaxis JavaScript
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
+            node --check "$file"
+          done < <(find public/assets/js -type f -name '*.js' -print0)
