@@ -11,9 +11,9 @@
                 <p class="text-muted small">
                     Define fases como temporada regular, liguilla, etc.
                 </p>
-                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalBloque">
+                <?php if (!empty($puedeGestionar)): ?><button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalBloque">
                     <i class="fas fa-plus"></i> Agregar bloque
-                </button>
+                </button><?php endif; ?>
             </div>
         </div>
     </div>
@@ -30,9 +30,9 @@
                     Inscripción y control de equipos participantes.
                 </p>
 
-                <button class="btn btn-outline-primary btn-sm btnAbrirEquipos">
+                <?php if (!empty($puedeGestionar)): ?><button class="btn btn-outline-primary btn-sm btnAbrirEquipos">
                     Administrar equipos
-                </button>
+                </button><?php else: ?><span class="text-muted small">Consulta de participantes</span><?php endif; ?>
             </div>
         </div>
     </div>
@@ -104,9 +104,9 @@
                     $progreso['bloques'] &&
                     $progreso['fixture']
                 ): ?>
-                    <button class="btn btn-success btn-sm">
+                    <?php if (!empty($puedeGestionar)): ?><button class="btn btn-success btn-sm">
                         Activar torneo
-                    </button>
+                    </button><?php endif; ?>
                 <?php else: ?>
                     <button class="btn btn-success btn-sm" disabled>
                         Completa la configuración
