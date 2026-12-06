@@ -640,7 +640,11 @@ class LigasController
             ? $this->ligaModel->obtenerVinculacionTemporada($id, (int) $temporadaActual['id'])
             : null;
         $equiposDisponibles = ($ligaTemporada && ($ligaTemporada['estado'] ?? '') === 'activo' && $temporadaActual)
-            ? $this->ligaModel->listarEquiposDisponibles($id, (int) $temporadaActual['id'])
+            ? $this->ligaModel->listarEquiposDisponibles(
+                $id,
+                (int) $temporadaActual['id'],
+                $organismoGestor !== null
+            )
             : [];
         $totalEquipos = 0;
         $equiposLiga = [];
