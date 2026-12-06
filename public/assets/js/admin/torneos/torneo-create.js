@@ -63,6 +63,26 @@ document.getElementById('btnVerResumen').addEventListener('click', () => {
     ).show();
 });
 
+document.getElementById('liga_id')?.addEventListener('change', () => {
+    const ligaId = document.getElementById('liga_id').value;
+    const temporada = document.getElementById('temporada_id');
+    temporada.value = '';
+    let disponibles = 0;
+    Array.from(temporada.options).forEach(option => {
+        if (!option.value) {
+            option.hidden = false;
+            return;
+        }
+        const coincide = option.dataset.liga === ligaId;
+        option.hidden = !coincide;
+        option.disabled = !coincide;
+        if (coincide) disponibles++;
+    });
+    temporada.options[0].textContent = disponibles
+        ? 'Seleccione una temporada'
+        : 'Esta liga no tiene temporada activa autorizada';
+});
+
 function mostrarPaso() {
     const steps = document.querySelectorAll('.wizard-step');
 
@@ -115,7 +135,7 @@ function guardarStep1() {
 function guardarStep2(){
     const data = new FormData();
     const requierePagos = document.getElementById('requiere_pagos');
-    const permiteInvitados = document.getElementById('permiteInvitados');
+    const permiteInvitados = document.getElementById('permite_invitados');
 
     data.append('inscripcion', document.getElementById('inscripcion').value);
     data.append('fianza', document.getElementById('fianza').value);
@@ -218,8 +238,13 @@ document.getElementById('btnSiguiente').onclick = () => {
         return;
     }
 
-    if(paso == 3){
+    if(paso === 3){
         guardarStep3();
+        return;
+    }
+
+    if(paso === 4){
+        guardarStep4();
         return;
     }
 
