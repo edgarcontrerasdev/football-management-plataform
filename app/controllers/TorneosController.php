@@ -57,6 +57,12 @@ class TorneosController{
         return $this->puedeGestionarLiga((int) ($torneo['liga_id'] ?? 0));
     }
 
+    private function puedeConsultarTorneo(array $torneo): bool
+    {
+        $ids = $this->idsLigasAutorizadas();
+        return $ids === null || in_array((int) ($torneo['liga_id'] ?? 0), $ids, true);
+    }
+
     private function obtenerLigaTemporadaActiva(int $temporadaId, int $ligaId): ?int
     {
         if ($temporadaId <= 0 || $ligaId <= 0) return null;
@@ -317,10 +323,11 @@ class TorneosController{
         }
 
         $temporadaActiva = $this->temporadaModel->getActiva();
-        $torneo = $this->exigirTorneo((int) $id);
-        if (!$torneo) {
-            header('Location: index.php?page=torneos');
-            exit;
+        $torneo = $this->torneoModel->getById((int) $id);
+        if (!$torneo || !$this->puedeConsultarTorneo($torneo)) {
+            http_response_code(403);
+            view('403.php');
+            return;
         }
         $idLigaTorneo = (int) $torneo['liga_id'];
 
