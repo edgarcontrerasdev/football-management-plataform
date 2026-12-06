@@ -583,7 +583,11 @@ class TorneosController{
         if (!$this->exigirTorneoEditable($torneoId, true)) return;
         $data['estado'] = 'PLANEADO';
 
-        $this->torneoModel->actualizar($torneoId, $data);
+        if (!$this->torneoModel->actualizar($torneoId, $data)) {
+            http_response_code(409);
+            echo json_encode(['success' => false, 'message' => 'La temporada o la autorización de la liga dejó de estar activa.']);
+            return;
+        }
 
         echo json_encode([
             'success' => true,
@@ -615,7 +619,11 @@ class TorneosController{
             'permite_invitados' => isset($_POST['permite_invitados']) ? 1 : 0,
         ];
 
-        $this->torneoModel->actualizarStep2($torneoId, $data);
+        if (!$this->torneoModel->actualizarStep2($torneoId, $data)) {
+            http_response_code(409);
+            echo json_encode(['success' => false, 'message' => 'La temporada o la autorización de la liga dejó de estar activa.']);
+            return;
+        }
 
         echo json_encode([
             'success' => true,
@@ -643,7 +651,11 @@ class TorneosController{
             'permite_inconcluso' => $_POST['permite_inconcluso'] ?? 0,
         ];
 
-        $this->torneoModel->actualizarStep3($torneoId, $data);
+        if (!$this->torneoModel->actualizarStep3($torneoId, $data)) {
+            http_response_code(409);
+            echo json_encode(['success' => false, 'message' => 'La temporada o la autorización de la liga dejó de estar activa.']);
+            return;
+        }
         echo json_encode([
             'success' => true,
             'torneo_id' => $torneoId
@@ -671,7 +683,11 @@ class TorneosController{
             'comparte_bloques' => isset($_POST['comparte_bloques']) ? 1 : 0,
         ];
 
-        $this->torneoModel->actualizarStep4($torneoId, $data);
+        if (!$this->torneoModel->actualizarStep4($torneoId, $data)) {
+            http_response_code(409);
+            echo json_encode(['success' => false, 'message' => 'La temporada o la autorización de la liga dejó de estar activa.']);
+            return;
+        }
 
         // Actualizar step actual del wizard
         $_SESSION['wizard_torneo']['step'] = 4;
