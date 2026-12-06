@@ -18,4 +18,12 @@ switch ($torneo['estado']) {
         </div>
         <p class="mb-0 text-muted"><?= htmlspecialchars($torneo['liga'] ?? 'Sin liga', ENT_QUOTES, 'UTF-8') ?></p>
     </div>
+    <?php if (!empty($puedeGestionar) && !in_array(strtolower((string) $torneo['estado']), ['finalizado', 'cancelado'], true)): ?>
+        <form id="formCancelarTorneo" method="POST" action="index.php?page=torneos&action=eliminar" class="m-0">
+            <input type="hidden" name="id" value="<?= (int) $torneo['id'] ?>">
+            <button type="submit" class="btn btn-outline-danger btn-sm">
+                <i class="fas fa-ban me-1"></i> Cancelar torneo
+            </button>
+        </form>
+    <?php endif; ?>
 </div>
