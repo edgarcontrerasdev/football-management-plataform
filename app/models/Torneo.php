@@ -9,8 +9,14 @@ class Torneo{
     }
 
     public function getAll(?array $ligaIds = null){
-        $sql = "SELECT t.nombre,t.id,t.fecha_inicio,t.fecha_fin,t.estado,t.tipo,l.nombre AS liga
-                FROM tb_torneos t INNER JOIN tb_ligas l ON t.liga_id = l.id";
+        $sql = "SELECT t.id, t.nombre, t.fecha_inicio, t.fecha_fin, t.estado, t.tipo,
+                       l.id AS liga_id, l.nombre AS liga,
+                       lt.temporada_id, temp.temporada,
+                       t.liga_temporada_id, t.liga_competencia_id
+                FROM tb_torneos t
+                INNER JOIN tb_liga_temporadas lt ON lt.id = t.liga_temporada_id
+                INNER JOIN tb_ligas l ON l.id = lt.liga_id
+                INNER JOIN tb_temporadas temp ON temp.id = lt.temporada_id";
         $params = [];
         if ($ligaIds !== null) {
             $ids = array_values(array_unique(array_filter(array_map('intval', $ligaIds), fn($id) => $id > 0)));
@@ -23,7 +29,7 @@ class Torneo{
                     $holders[] = $key;
                     $params[$key] = $id;
                 }
-                $sql .= " WHERE t.liga_id IN (" . implode(',', $holders) . ")";
+                $sql .= " WHERE l.id IN (" . implode(',', $holders) . ")";
             }
         }
         $sql .= " ORDER BY t.id DESC";
@@ -33,8 +39,13 @@ class Torneo{
     }
 
     public function getById($id){
-        $sql = "SELECT t.nombre,t.id,t.fecha_inicio,t.fecha_fin,t.estado,t.tipo,t.liga_id,l.nombre AS liga 
-        FROM tb_torneos t INNER JOIN tb_ligas l WHERE t.liga_id = l.id AND t.id = :id"; 
+        $sql = "SELECT t.*, l.id AS liga_id, l.nombre AS liga,
+                       lt.temporada_id, temp.temporada
+                FROM tb_torneos t
+                INNER JOIN tb_liga_temporadas lt ON lt.id = t.liga_temporada_id
+                INNER JOIN tb_ligas l ON l.id = lt.liga_id
+                INNER JOIN tb_temporadas temp ON temp.id = lt.temporada_id
+                WHERE t.id = :id";
         $stm = $this->pdo->prepare($sql);
         $stm->execute([':id' => $id]);
         return $stm->fetch(PDO::FETCH_ASSOC);
@@ -90,9 +101,9 @@ class Torneo{
 
     public function crear($data)
     {
-        $sql = "INSERT INTO tb_torneos 
-                (liga_id, temporada_id, nombre, tipo, estado, created_at)
-                VALUES (:liga_id, :temporada_id, :nombre, :tipo, :estado, NOW())";
+        $sql = "INSERT INTO tb_torneos
+                (liga_temporada_id, liga_competencia_id, nombre, tipo, estado, created_at)
+                VALUES (:liga_temporada_id, :liga_competencia_id, :nombre, :tipo, :estado, NOW())";
 
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($data);
@@ -101,7 +112,10 @@ class Torneo{
     }
 
     public function contar($filtros = []){
-        $sql = "SELECT COUNT(*) total FROM tb_torneos t WHERE 1=1";
+        $sql = "SELECT COUNT(*) total
+                FROM tb_torneos t
+                INNER JOIN tb_liga_temporadas lt ON lt.id = t.liga_temporada_id
+                WHERE 1=1";
         $params = [];
         if (isset($filtros['liga_ids'])) {
             $ids = array_values(array_unique(array_filter(array_map('intval', (array) $filtros['liga_ids']), fn($id) => $id > 0)));
@@ -114,7 +128,7 @@ class Torneo{
                     $holders[] = $key;
                     $params[$key] = $id;
                 }
-                $sql .= " AND t.liga_id IN (" . implode(',', $holders) . ")";
+                $sql .= " AND lt.liga_id IN (" . implode(',', $holders) . ")";
             }
         }
 
@@ -130,7 +144,12 @@ class Torneo{
     //LISTA DE TORNEOS CON FILTROS
     public function listar($filtros = [], $limit = 10, $offset = 0)
     {
-         $sql = "SELECT * FROM tb_torneos t WHERE 1=1";
+         $sql = "SELECT t.*, lt.liga_id, lt.temporada_id, l.nombre AS liga, temp.temporada
+                 FROM tb_torneos t
+                 INNER JOIN tb_liga_temporadas lt ON lt.id = t.liga_temporada_id
+                 INNER JOIN tb_ligas l ON l.id = lt.liga_id
+                 INNER JOIN tb_temporadas temp ON temp.id = lt.temporada_id
+                 WHERE 1=1";
 
         $params = [];
 
@@ -187,25 +206,18 @@ class Torneo{
 
     public function actualizar($id, $data)
     {
-            $sql = "UPDATE tb_torneos SET
-                        liga_id = :liga_id,
-                        temporada_id = :temporada_id,
-                        nombre = :nombre,
-                        tipo = :tipo,
-                        estado = :estado
-                    WHERE id = :id";
-
-            $stmt = $this->pdo->prepare($sql);
-            $data['id'] = $id;
-            $data['estado'] = 'planeado';
-            return $stmt->execute([
-                ':liga_id' => $data['liga_id'],
-                ':temporada_id' => $data['temporada_id'],
-                ':nombre' => $data['nombre'],
-                ':tipo' => $data['tipo'],
-                ':estado' => $data['estado'],
-                ':id' => $data['id']
-            ]);
+        $sql = "UPDATE tb_torneos
+                SET nombre = :nombre,
+                    tipo = :tipo,
+                    updated_at = NOW()
+                WHERE id = :id
+                  AND estado NOT IN ('cancelado', 'finalizado')";
+        $stmt = $this->pdo->prepare($sql);
+        return $stmt->execute([
+            ':nombre' => $data['nombre'],
+            ':tipo' => $data['tipo'],
+            ':id' => $id
+        ]);
     }
 
     public function actualizarStep2($id, $data)
