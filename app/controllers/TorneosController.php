@@ -42,9 +42,12 @@ class TorneosController{
     private function puedeGestionarLiga(int $ligaId): bool
     {
         $user = Auth::user();
-        if (!$user || $ligaId <= 0) return false;
-        if (($user['rol_clave'] ?? '') === 'ADMIN') return true;
-        if ($this->authorization->hasScope('liga', $ligaId)) return true;
+        // La administración de torneos corresponde exclusivamente al rol LIGA.
+        // ADMIN y ORGANISMO conservan consulta, pero no pueden crear ni modificar.
+        if (!$user || ($user['rol_clave'] ?? '') !== 'LIGA' || $ligaId <= 0) {
+            return false;
+        }
+        return $this->authorization->hasScope('liga', $ligaId);
 
         $orgIds = $this->authorization->getScopedEntityIds('organismo') ?? [];
         if (!$orgIds) return false;
@@ -381,11 +384,13 @@ class TorneosController{
                 $params[":equipo{$i}"] = $equipoId;
             }
             $stmt = $this->db->prepare("
-                SELECT COUNT(DISTINCT equipo_id)
-                FROM tb_liga_equipos
-                WHERE liga_id = :liga_id
-                  AND estado_participacion = 'activo'
-                  AND equipo_id IN (" . implode(',', $holders) . ")
+                SELECT COUNT(DISTINCT le.equipo_id)
+                FROM tb_liga_equipos le
+                INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                WHERE lt.liga_id = :liga_id
+                  AND lt.estado = 'activo'
+                  AND le.estado_participacion = 'activo'
+                  AND le.equipo_id IN (" . implode(',', $holders) . ")
             ");
             $stmt->execute($params);
             if ((int) $stmt->fetchColumn() !== count($equipoIds)) {
