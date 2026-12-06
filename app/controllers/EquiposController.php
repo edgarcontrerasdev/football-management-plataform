@@ -613,55 +613,95 @@
             include ROOT_PATH.'/admin/views/layout.php';
         }
 
-        public function guardarEscudo()
+        public function guardarEscudo(): void
         {
             header('Content-Type: application/json; charset=utf-8');
 
-            if (!isset($_FILES['escudo'], $_POST['equipo_id'])) {
-                echo json_encode(['success' => false, 'message' => 'Datos incompletos']);
-                exit;
+            if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+                http_response_code(405);
+                header('Allow: POST');
+                echo json_encode(['success' => false, 'message' => 'Método no permitido.']);
+                return;
             }
 
-            $equipoId = (int) $_POST['equipo_id'];
+            $equipoId = (int) ($_POST['equipo_id'] ?? 0);
+            if ($equipoId <= 0 || !isset($_FILES['escudo'])) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Datos incompletos.']);
+                return;
+            }
+
             $this->exigirAdministracionEquipo($equipoId, true);
             $archivo = $_FILES['escudo'];
 
+            if (($archivo['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'No se recibió correctamente el archivo.']);
+                return;
+            }
+
+            if (($archivo['size'] ?? 0) <= 0 || $archivo['size'] > 2 * 1024 * 1024) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'El escudo no debe superar los 2 MB.']);
+                return;
+            }
+
+            $mime = (new finfo(FILEINFO_MIME_TYPE))->file($archivo['tmp_name']);
+            $formatos = [
+                'image/jpeg' => 'jpg',
+                'image/png' => 'png',
+                'image/webp' => 'webp'
+            ];
+            if (!isset($formatos[$mime]) || @getimagesize($archivo['tmp_name']) === false) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'El escudo debe ser una imagen JPG, PNG o WEBP válida.']);
+                return;
+            }
+
             $equipo = $this->equipoModel->getById($equipoId);
             if (!$equipo) {
-                echo json_encode(['success' => false, 'message' => 'Liga no encontrada']);
-                exit;
+                http_response_code(404);
+                echo json_encode(['success' => false, 'message' => 'Equipo no encontrado.']);
+                return;
             }
 
             $carpeta = ROOT_PATH . '/public/assets/img/equipos/';
-            $extension = strtolower(pathinfo($archivo['name'], PATHINFO_EXTENSION));
-            $nuevoNombre = 'equipo_' . $equipoId . '_' . time() . '.' . $extension;
+            if (!is_dir($carpeta) && !mkdir($carpeta, 0755, true) && !is_dir($carpeta)) {
+                http_response_code(500);
+                echo json_encode(['success' => false, 'message' => 'No está disponible la carpeta de escudos.']);
+                return;
+            }
+
+            $nuevoNombre = bin2hex(random_bytes(16)) . '.' . $formatos[$mime];
             $rutaNueva = $carpeta . $nuevoNombre;
 
             if (!move_uploaded_file($archivo['tmp_name'], $rutaNueva)) {
-                echo json_encode(['success' => false, 'message' => 'No se pudo guardar el escudo']);
-                exit;
+                http_response_code(500);
+                echo json_encode(['success' => false, 'message' => 'No se pudo guardar el escudo.']);
+                return;
             }
 
-            if (!file_exists($rutaNueva)) {
-                echo json_encode(['success' => false, 'message' => 'El archivo no se guardó correctamente']);
-                exit;
-            }
-
-            if (!$this->equipoModel->actualizarEscudo($equipoId, $nuevoNombre)) {
+            try {
+                if (!$this->equipoModel->actualizarEscudo($equipoId, $nuevoNombre)) {
+                    throw new RuntimeException('No fue posible actualizar el escudo del equipo.');
+                }
+            } catch (Throwable $e) {
                 @unlink($rutaNueva);
-                echo json_encode(['success' => false, 'message' => 'Error al actualizar base de datos']);
-                exit;
+                error_log('EquiposController::guardarEscudo: ' . $e->getMessage());
+                http_response_code(500);
+                echo json_encode(['success' => false, 'message' => 'No fue posible actualizar el escudo.']);
+                return;
             }
 
-            if (!empty($equipo['escudo']) && $equipo['escudo'] !== 'default.png' && $equipo['escudo'] !== $nuevoNombre) {
-                $rutaAnterior = $carpeta . $equipo['escudo'];
-                if (file_exists($rutaAnterior)) {
+            $anterior = (string) ($equipo['escudo'] ?? '');
+            if ($anterior !== '' && $anterior !== 'default.png' && $anterior !== $nuevoNombre) {
+                $rutaAnterior = $carpeta . basename($anterior);
+                if (is_file($rutaAnterior)) {
                     @unlink($rutaAnterior);
                 }
             }
 
             echo json_encode(['success' => true, 'escudo' => $nuevoNombre]);
-            exit;
         }
 
         //funcion para guardar generales
