@@ -872,6 +872,13 @@ class LigasController
         $equipoId = (int) ($_POST['equipo_id'] ?? 0);
         $numeroRegistro = trim((string) ($_POST['numero_registro'] ?? ''));
 
+        $rol = Auth::role();
+        if (!in_array($rol, ['LIGA', 'ORGANISMO'], true)) {
+            http_response_code(403);
+            view('403.php');
+            return;
+        }
+
         $scopeIds = $this->ligasAutorizadas();
         $liga = $this->ligaModel->getById($ligaId, $scopeIds);
 
@@ -915,12 +922,15 @@ class LigasController
                 $temporadaId,
                 $equipoId,
                 $numeroRegistro !== '' ? $numeroRegistro : null,
-                (int) Auth::id()
+                (int) Auth::id(),
+                $rol === 'LIGA' ? 'activo' : 'pendiente'
             );
             if (!$registrado) {
                 flashError('Este equipo ya tiene un registro en esa temporada o la autorización de participación dejó de estar activa.');
             } else {
-                flashSuccess('La solicitud de inscripción del equipo quedó pendiente de revisión.');
+                flashSuccess($rol === 'LIGA'
+                    ? 'El equipo quedó inscrito directamente en la temporada.'
+                    : 'La solicitud quedó pendiente del consentimiento del equipo titular.');
             }
         } catch (PDOException $e) {
             flashError('El equipo ya está inscrito o no fue posible registrar la solicitud.');
@@ -936,6 +946,12 @@ class LigasController
      */
     public function cambiarParticipacionEquipo(): void
     {
+        if (Auth::role() !== 'LIGA') {
+            http_response_code(403);
+            view('403.php');
+            return;
+        }
+
         $ligaId = (int) ($_POST['liga_id'] ?? 0);
         $ligaEquipoId = (int) ($_POST['liga_equipo_id'] ?? 0);
         $estado = trim((string) ($_POST['estado'] ?? ''));
@@ -978,6 +994,12 @@ class LigasController
      */
     public function resolverInscripcionEquipo(): void
     {
+        if (Auth::role() !== 'LIGA') {
+            http_response_code(403);
+            view('403.php');
+            return;
+        }
+
         $ligaId = (int) ($_POST['liga_id'] ?? 0);
         $ligaEquipoId = (int) ($_POST['liga_equipo_id'] ?? 0);
         $decision = trim((string) ($_POST['decision'] ?? ''));
