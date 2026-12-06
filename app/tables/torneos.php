@@ -1,56 +1,42 @@
 <?php
 return [
-    //torneo
     [
-        'type'  =>  'text',
-        'field' =>  'nombre',
-        'title' =>  'torneo'
+        'type' => 'text',
+        'field' => 'nombre',
+        'title' => 'TORNEO'
     ],
     [
-        'type'  =>  'text',
-        'field' =>  'liga',
-        'title' =>  'liga'
+        'type' => 'text',
+        'field' => 'liga',
+        'title' => 'LIGA'
     ],
     [
-        'type'  =>  'date',
-        'field' =>  'fecha_inicio',
-        'title' =>  'INICIO'
+        'type' => 'date',
+        'field' => 'fecha_inicio',
+        'title' => 'INICIO'
     ],
     [
-        'type'  =>  'date',
-        'field' =>  'fecha_fin',
-        'title' =>  'TERMINA'
+        'type' => 'date',
+        'field' => 'fecha_fin',
+        'title' => 'TERMINA'
     ],
     [
-        'type'   =>  'status',
-        'field'  =>  'estado',
-        'title'  =>  'estado',
-        'source' =>  'general'  
+        'type' => 'status',
+        'field' => 'estado',
+        'title' => 'ESTADO',
+        'source' => 'general'
     ],
     [
-        'type'   =>  'actions',
-        'title'  =>  'acciones',
-        'actions' =>[
+        'type' => 'actions',
+        'title' => 'ACCIONES',
+        'actions' => [
             [
-                'icon'  => 'eye',
-                'url'   => 'index.php?page=torneos&action=detalle&id={id}',
-                'title' => 'ver',
-                'class' => ''
-            ],
-            [
-                'icon'  => 'pencil',
-                'url'   => 'index.php?page=torneos&action=edit&id={id}',
-                'title' => 'editar',
-                'class' => 'btn-edit'
-            ],
-            [
-                'icon'  => 'trash',
-                'url'   => 'index.php?page=torneos&action=eliminar&id={id}',
-                'title' => 'eliminar',
-                'class' => 'btn-delete'
+                'icon' => 'eye',
+                'url' => 'index.php?page=torneos&action=detalle&id={id}',
+                'title' => 'Ver torneo',
+                'class' => '',
+                'read_only' => true
             ]
         ]
-    ]  
-
-
-]; ?>
+    ]
+];
