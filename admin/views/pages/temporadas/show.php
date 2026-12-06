@@ -134,11 +134,19 @@
                 </form>
             <?php endif; ?>
 
-        <?php elseif ($puedeGestionarTemporada && in_array($temporada['estado'], ['activa', 'finalizada'], true)): ?>
+        <?php elseif ($puedeGestionarTemporada && $temporada['estado'] === 'activa'): ?>
+            <form method="POST" action="index.php?page=temporadas&action=finalizar" class="d-inline">
+                <input type="hidden" name="id" value="<?= (int) $temporada['id']; ?>">
+                <button type="submit" class="btn btn-sm btn-warning"
+                    data-confirm="¿Finalizar esta temporada? La información se conservará para consulta y no se podrán realizar nuevas operaciones deportivas.">
+                    Finalizar
+                </button>
+            </form>
+        <?php elseif ($puedeGestionarTemporada && $temporada['estado'] === 'finalizada'): ?>
             <form method="POST" action="index.php?page=temporadas&action=cerrar" class="d-inline">
                 <input type="hidden" name="id" value="<?= (int) $temporada['id']; ?>">
                 <button type="submit" class="btn btn-sm btn-outline-danger"
-                    data-confirm="¿Cerrar esta temporada? Una vez cerrada no se podrán asociar más registros.">
+                    data-confirm="¿Cerrar definitivamente esta temporada? Quedará disponible únicamente para consulta.">
                     Cerrar
                 </button>
             </form>
