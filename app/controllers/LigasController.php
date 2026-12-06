@@ -992,7 +992,7 @@ class LigasController
     /**
      * Aprueba o rechaza una solicitud pendiente de inscripción de equipo.
      */
-    public function resolverInscripcionEquipo(): void
+    private function resolverInscripcionEquipo(): void
     {
         if (Auth::role() !== 'LIGA') {
             http_response_code(403);
