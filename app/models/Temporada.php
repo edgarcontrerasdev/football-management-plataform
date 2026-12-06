@@ -346,12 +346,25 @@ class Temporada
 
     public function eliminar($id): bool
     {
+        // Solo se elimina una temporada preliminar sin relaciones históricas.
+        // Si ya fue vinculada a ligas o equipos, debe conservarse el registro.
         $stmt = $this->pdo->prepare("
             DELETE FROM tb_temporadas
-            WHERE id = :id AND estado IN ('borrador', 'planeada')
+            WHERE id = :id
+              AND estado = 'borrador'
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM tb_liga_temporadas lt
+                  WHERE lt.temporada_id = tb_temporadas.id
+              )
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM tb_equipo_temporadas et
+                  WHERE et.temporada_id = tb_temporadas.id
+              )
         ");
         $stmt->execute([':id' => (int) $id]);
-        return $stmt->rowCount() > 0;
+        return $stmt->rowCount() === 1;
     }
 
     public function activar($id): bool
