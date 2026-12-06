@@ -230,7 +230,7 @@ final class AfiliacionesController
                 return;
             }
 
-            $resultados = array_map([$this, 'filtrarHistorial'], $this->afiliadoModel->buscarPorNombre($valor, 20));
+            $resultados = array_map([$this, 'filtrarHistorial'], $this->afiliadoModel->buscarPorNombre($valor, 20, $this->ligasVisibles()));
             $this->json(['success' => true, 'resultados' => $resultados]);
         } catch (InvalidArgumentException $e) {
             $this->json(['success' => false, 'message' => $e->getMessage()], 422);
