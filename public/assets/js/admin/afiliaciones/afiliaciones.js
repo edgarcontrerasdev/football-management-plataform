@@ -6,7 +6,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const selected = document.getElementById('af-afiliado');
     const csrfToken = document.querySelector('input[name="_csrf_token"]')?.value || '';
     document.querySelectorAll('form[action*="action=responder"]').forEach(form => {
-        form.addEventListener('submit', async event => {\n            event.preventDefault();\n            const submitter = event.submitter;\n            if (submitter && submitter.value === 'rechazar' && !window.confirm('¿Rechazar esta solicitud de afiliación?')) return;\n            const data = new FormData(form);\n            if (submitter) data.set(submitter.name, submitter.value);\n            try {\n                const response = await fetch(form.action, {method:'POST', body:data, headers:{'Accept':'application/json'}});\n                const result = await response.json();\n                if (!response.ok || !result.success) throw new Error(result.message || 'No fue posible procesar la solicitud.');\n                const row = form.closest('tr'); if (row) row.remove();\n                window.alert(result.message);\n            } catch (error) { window.alert(error.message); }\n        });\n    });\n    if (!searchForm || !results || !selected) return;
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            const submitter = event.submitter;
+            if (submitter && submitter.value === 'rechazar' && !window.confirm('¿Rechazar esta solicitud de afiliación?')) return;
+            const data = new FormData(form);
+            if (submitter) data.set(submitter.name, submitter.value);
+            try {
+                const response = await fetch(form.action, {method:'POST', body:data, headers:{'Accept':'application/json'}});
+                const result = await response.json();
+                if (!response.ok || !result.success) throw new Error(result.message || 'No fue posible procesar la solicitud.');
+                const row = form.closest('tr'); if (row) row.remove();
+                window.alert(result.message);
+            } catch (error) { window.alert(error.message); }
+        });
+    });
+    if (!searchForm || !results || !selected) return;
 
     const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[ch]));
     let people = [];
