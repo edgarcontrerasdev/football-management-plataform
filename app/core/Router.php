@@ -378,6 +378,8 @@ class Router
             'actualizar',
             'asignarEquipo',
             'cambiarEstado',
+            'changePassword',
+            'resolverSolicitudParticipacion',
             'toggleState',
             'disable',
             'delete',
