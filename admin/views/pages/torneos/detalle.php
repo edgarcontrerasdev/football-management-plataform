@@ -21,9 +21,9 @@
 </div>
 
 <!-- modal para agregar equipos al torneo -->
-<?php require __DIR__ . '/partials/detalles/modal-equipos.php'; ?>
+<?php if (!empty($puedeGestionar)) require __DIR__ . '/partials/detalles/modal-equipos.php'; ?>
 <!-- modal para administrar bloques -->
-<?php require __DIR__ . '/partials/detalles/modal-bloques.php'; ?>
+<?php if (!empty($puedeGestionar)) require __DIR__ . '/partials/detalles/modal-bloques.php'; ?>
 
 <script src="<?= ASSETS ?>/js/admin/torneos/torneo-detail.js"></script>
 </div>
