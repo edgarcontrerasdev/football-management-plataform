@@ -52,7 +52,7 @@
                 <?php if ($progreso['bloques']): ?>
                     <a href="/admin/torneos/<?= $torneo['id'] ?>/fixture"
                        class="btn btn-outline-primary btn-sm">
-                        Ir al fixture
+                        <?= !empty($puedeGestionar) ? 'Ir al fixture' : 'Consultar fixture' ?>
                     </a>
                 <?php else: ?>
                     <button class="btn btn-outline-secondary btn-sm" disabled>
