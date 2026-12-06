@@ -71,11 +71,11 @@ class Torneo{
         $sql = "INSERT INTO tb_torneo_equipos
                     (torneo_id, equipo_id, tipo_inscripcion, estado_inscripcion, fecha_inscripcion)
                 VALUES
-                    (:torneoId, :equipoId, 'normal', 'pendiente', NOW())
+                    (:torneoId, :equipoId, 'normal', 'activo', NOW())
                 ON DUPLICATE KEY UPDATE
-                    estado_inscripcion = 'pendiente',
+                    estado_inscripcion = 'activo',
                     fecha_inscripcion = NOW(),
-                    fecha_autorizacion = NULL,
+                    fecha_autorizacion = NOW(),
                     fecha_retiro = NULL,
                     motivo_retiro = NULL,
                     updated_at = NOW()";
@@ -342,12 +342,10 @@ class Torneo{
 
     public function tieneFixture($torneoId)
     {
-        return false;
-
         $sql = "SELECT COUNT(*) FROM tb_partidos WHERE torneo_id = ?";
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute([$torneoId]);
-        return $stmt->fetchColumn() > 0;
+        return (int) $stmt->fetchColumn() > 0;
     }
     public function siguienteOrdenBloque($torneoId)
     {
