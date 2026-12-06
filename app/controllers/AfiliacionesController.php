@@ -1,0 +1,303 @@
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/../core/Auth.php';
+require_once __DIR__ . '/../models/Afiliado.php';
+require_once __DIR__ . '/../services/AuthorizationService.php';
+
+final class AfiliacionesController
+{
+    private PDO $db;
+    private AuthorizationService $authorization;
+    private Afiliado $afiliadoModel;
+
+    public function __construct(PDO $db)
+    {
+        $this->db = $db;
+        $this->authorization = new AuthorizationService($db);
+        $this->afiliadoModel = new Afiliado($db);
+    }
+
+    private function json(array $data, int $status = 200): void
+    {
+        http_response_code($status);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    }
+
+    private function exigirMetodoPost(): bool
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->json(['success' => false, 'message' => 'Método no permitido.'], 405);
+            return false;
+        }
+        return true;
+    }
+
+    private function equiposDelUsuario(): array
+    {
+        $rol = Auth::role();
+        if ($rol === 'EQUIPO') {
+            return array_map('intval', $this->authorization->getScopedEntityIds('equipo') ?? []);
+        }
+        return [];
+    }
+
+    private function puedeGestionarLiga(int $ligaId): bool
+    {
+        $rol = Auth::role();
+        if ($rol === 'LIGA') {
+            return in_array($ligaId, array_map('intval', $this->authorization->getScopedEntityIds('liga') ?? []), true);
+        }
+        if ($rol === 'ORGANISMO') {
+            $organismos = array_map('intval', $this->authorization->getScopedEntityIds('organismo') ?? []);
+            if (!$organismos) return false;
+            $marks = implode(',', array_fill(0, count($organismos), '?'));
+            $stmt = $this->db->prepare("
+                SELECT 1 FROM tb_liga_organismos
+                WHERE liga_id = ? AND organismo_id IN ($marks)
+                  AND estado = 'activo' AND es_gestor = 1 LIMIT 1
+            ");
+            $stmt->execute(array_merge([$ligaId], $organismos));
+            return (bool) $stmt->fetchColumn();
+        }
+        return false;
+    }
+
+    /** Búsqueda protegida por CURP/NUI o nombre. */
+    public function buscar(): void
+    {
+        if (!in_array(Auth::role(), ['LIGA', 'ORGANISMO'], true)) {
+            $this->json(['success' => false, 'message' => 'No tienes permiso para buscar afiliados.'], 403);
+            return;
+        }
+
+        try {
+            $tipo = strtoupper(trim((string) ($_GET['tipo'] ?? '')));
+            $valor = trim((string) ($_GET['valor'] ?? ''));
+            if (in_array($tipo, ['CURP', 'NUI'], true)) {
+                $resultado = $this->afiliadoModel->buscarPorIdentificador($tipo, $valor);
+                $this->json(['success' => true, 'resultados' => $resultado ? [$resultado] : []]);
+                return;
+            }
+
+            $resultados = $this->afiliadoModel->buscarPorNombre($valor);
+            $this->json(['success' => true, 'resultados' => $resultados]);
+        } catch (InvalidArgumentException $e) {
+            $this->json(['success' => false, 'message' => $e->getMessage()], 422);
+        } catch (Throwable $e) {
+            error_log('AfiliacionesController::buscar: ' . $e->getMessage());
+            $this->json(['success' => false, 'message' => 'No fue posible completar la búsqueda.'], 500);
+        }
+    }
+
+    /** Solicita consentimiento del equipo antes de crear la afiliación. */
+    public function solicitar(): void
+    {
+        if (!$this->exigirMetodoPost()) return;
+        if (!in_array(Auth::role(), ['LIGA', 'ORGANISMO'], true)) {
+            $this->json(['success' => false, 'message' => 'Solo una liga u organismo gestor puede solicitar el trámite.'], 403);
+            return;
+        }
+
+        $ligaEquipoId = (int) ($_POST['liga_equipo_id'] ?? 0);
+        $afiliadoId = (int) ($_POST['afiliado_id'] ?? 0);
+        $rolId = (int) ($_POST['rol_id'] ?? 0);
+        if ($ligaEquipoId <= 0 || $afiliadoId <= 0 || $rolId <= 0) {
+            $this->json(['success' => false, 'message' => 'Faltan datos para generar la solicitud.'], 422);
+            return;
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT le.id, le.equipo_id, lt.liga_id, lt.estado AS estado_temporada,
+                   t.estado AS estado_general
+            FROM tb_liga_equipos le
+            INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+            INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+            WHERE le.id = :id AND le.estado_participacion = 'activo'
+            LIMIT 1
+        ");
+        $stmt->execute([':id' => $ligaEquipoId]);
+        $participacion = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$participacion || $participacion['estado_temporada'] !== 'activo' || $participacion['estado_general'] !== 'activa'
+            || !$this->puedeGestionarLiga((int) $participacion['liga_id'])) {
+            $this->json(['success' => false, 'message' => 'No puedes tramitar afiliaciones para esta participación o temporada.'], 403);
+            return;
+        }
+
+        $validar = $this->db->prepare("SELECT 1 FROM tb_afiliados WHERE id = :id AND estado = 'activo'");
+        $validar->execute([':id' => $afiliadoId]);
+        $rol = $this->db->prepare("SELECT 1 FROM tb_roles_funcionales WHERE id = :id AND estado = 'activo'");
+        $rol->execute([':id' => $rolId]);
+        if (!$validar->fetchColumn() || !$rol->fetchColumn()) {
+            $this->json(['success' => false, 'message' => 'El afiliado o rol funcional no está disponible.'], 422);
+            return;
+        }
+
+        try {
+            $insert = $this->db->prepare("
+                INSERT INTO tb_autorizaciones_afiliacion_equipo
+                    (equipo_id, liga_equipo_id, afiliado_id, rol_id, usuario_solicitante_id, rol_solicitante, estado)
+                VALUES (:equipo, :participacion, :afiliado, :rol, :usuario, :rol_usuario, 'pendiente')
+            ");
+            $insert->execute([
+                ':equipo' => (int) $participacion['equipo_id'],
+                ':participacion' => $ligaEquipoId,
+                ':afiliado' => $afiliadoId,
+                ':rol' => $rolId,
+                ':usuario' => Auth::id(),
+                ':rol_usuario' => Auth::role()
+            ]);
+            $this->json(['success' => true, 'message' => 'Solicitud enviada al equipo para su autorización.', 'solicitud_id' => (int) $this->db->lastInsertId()], 201);
+        } catch (PDOException $e) {
+            if ($e->getCode() === '23000') {
+                $this->json(['success' => false, 'message' => 'Ya existe una solicitud pendiente para este afiliado y equipo en esta temporada.'], 409);
+                return;
+            }
+            error_log('AfiliacionesController::solicitar: ' . $e->getMessage());
+            $this->json(['success' => false, 'message' => 'No fue posible registrar la solicitud.'], 500);
+        }
+    }
+
+    /** Bandeja de solicitudes que requieren decisión del equipo. */
+    public function pendientesEquipo(): void
+    {
+        if (Auth::role() !== 'EQUIPO') {
+            $this->json(['success' => false, 'message' => 'Acceso exclusivo para equipos.'], 403);
+            return;
+        }
+        $ids = $this->equiposDelUsuario();
+        if (!$ids) {
+            $this->json(['success' => true, 'solicitudes' => []]);
+            return;
+        }
+        $marks = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $this->db->prepare("
+            SELECT au.id, au.equipo_id, au.afiliado_id, au.rol_id, au.rol_solicitante,
+                   au.created_at, a.nombres, a.apellido_paterno, a.apellido_materno,
+                   rf.nombre AS rol_funcional, l.nombre AS liga, t.temporada
+            FROM tb_autorizaciones_afiliacion_equipo au
+            INNER JOIN tb_afiliados a ON a.id = au.afiliado_id
+            INNER JOIN tb_roles_funcionales rf ON rf.id = au.rol_id
+            INNER JOIN tb_liga_equipos le ON le.id = au.liga_equipo_id
+            INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+            INNER JOIN tb_ligas l ON l.id = lt.liga_id
+            INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+            WHERE au.estado = 'pendiente' AND au.equipo_id IN ($marks)
+            ORDER BY au.created_at ASC
+        ");
+        $stmt->execute($ids);
+        $this->json(['success' => true, 'solicitudes' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
+    }
+
+    /** El equipo titular autoriza o rechaza; al autorizar se crea el trámite. */
+    public function responder(): void
+    {
+        if (!$this->exigirMetodoPost()) return;
+        if (Auth::role() !== 'EQUIPO') {
+            $this->json(['success' => false, 'message' => 'Solo el equipo puede responder esta solicitud.'], 403);
+            return;
+        }
+        $solicitudId = (int) ($_POST['solicitud_id'] ?? 0);
+        $decision = (string) ($_POST['decision'] ?? '');
+        $motivo = trim((string) ($_POST['motivo'] ?? ''));
+        if ($solicitudId <= 0 || !in_array($decision, ['aprobar', 'rechazar'], true)) {
+            $this->json(['success' => false, 'message' => 'Solicitud o decisión inválida.'], 422);
+            return;
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $stmt = $this->db->prepare("
+                SELECT * FROM tb_autorizaciones_afiliacion_equipo
+                WHERE id = :id FOR UPDATE
+            ");
+            $stmt->execute([':id' => $solicitudId]);
+            $solicitud = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$solicitud || $solicitud['estado'] !== 'pendiente'
+                || !in_array((int) $solicitud['equipo_id'], $this->equiposDelUsuario(), true)) {
+                $this->db->rollBack();
+                $this->json(['success' => false, 'message' => 'La solicitud no existe, ya fue atendida o no pertenece a tu equipo.'], 403);
+                return;
+            }
+
+            $nuevoEstado = $decision === 'aprobar' ? 'aprobada' : 'rechazada';
+            $afiliacionId = null;
+            if ($decision === 'aprobar') {
+                $vigencia = $this->db->prepare("
+                    SELECT 1 FROM tb_liga_equipos le
+                    INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                    INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+                    WHERE le.id = :participacion AND le.equipo_id = :equipo
+                      AND le.estado_participacion = 'activo'
+                      AND lt.estado = 'activo' AND t.estado = 'activa'
+                    LIMIT 1
+                ");
+                $vigencia->execute([':participacion' => $solicitud['liga_equipo_id'], ':equipo' => $solicitud['equipo_id']]);
+                if (!$vigencia->fetchColumn()) {
+                    $this->db->rollBack();
+                    $this->json(['success' => false, 'message' => 'La participación o temporada ya no está activa.'], 409);
+                    return;
+                }
+
+                $duplicada = $this->db->prepare("
+                    SELECT id FROM tb_afiliaciones
+                    WHERE afiliado_id = :afiliado AND liga_equipo_id = :participacion
+                      AND estado_afiliacion = 'activa'
+                    LIMIT 1
+                ");
+                $duplicada->execute([':afiliado' => $solicitud['afiliado_id'], ':participacion' => $solicitud['liga_equipo_id']]);
+                $existente = $duplicada->fetchColumn();
+                if ($existente) {
+                    $afiliacionId = (int) $existente;
+                } else {
+                    $crear = $this->db->prepare("
+                        INSERT INTO tb_afiliaciones
+                            (afiliado_id, liga_equipo_id, rol_id, estado_afiliacion, estado_tramite, fecha_inicio)
+                        VALUES (:afiliado, :participacion, :rol, 'activa', 'en_proceso', CURDATE())
+                    ");
+                    $crear->execute([
+                        ':afiliado' => $solicitud['afiliado_id'],
+                        ':participacion' => $solicitud['liga_equipo_id'],
+                        ':rol' => $solicitud['rol_id']
+                    ]);
+                    $afiliacionId = (int) $this->db->lastInsertId();
+                    $tramite = $this->db->prepare("
+                        INSERT INTO tb_tramites_afiliacion (afiliacion_id, tipo, estado, fecha_inicio, usuario_recepcion_id)
+                        VALUES (:afiliacion, 'alta', 'en_proceso', NOW(), :usuario)
+                    ");
+                    $tramite->execute([':afiliacion' => $afiliacionId, ':usuario' => Auth::id()]);
+                    $tramiteId = (int) $this->db->lastInsertId();
+                    $historial = $this->db->prepare("
+                        INSERT INTO tb_tramite_afiliacion_historial
+                            (tramite_id, estado_anterior, estado_nuevo, fecha, usuario_id, motivo)
+                        VALUES (:tramite, NULL, 'en_proceso', NOW(), :usuario, 'Autorizado por el equipo titular')
+                    ");
+                    $historial->execute([':tramite' => $tramiteId, ':usuario' => Auth::id()]);
+                }
+            }
+
+            $actualizar = $this->db->prepare("
+                UPDATE tb_autorizaciones_afiliacion_equipo
+                SET estado = :estado, usuario_respuesta_id = :usuario,
+                    fecha_respuesta = NOW(), motivo_respuesta = :motivo,
+                    afiliacion_id = :afiliacion
+                WHERE id = :id AND estado = 'pendiente'
+            ");
+            $actualizar->execute([
+                ':estado' => $nuevoEstado,
+                ':usuario' => Auth::id(),
+                ':motivo' => $motivo !== '' ? $motivo : null,
+                ':afiliacion' => $afiliacionId,
+                ':id' => $solicitudId
+            ]);
+            $this->db->commit();
+            $this->json(['success' => true, 'message' => $decision === 'aprobar' ? 'Autorización registrada y trámite iniciado.' : 'Solicitud rechazada.']);
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            error_log('AfiliacionesController::responder: ' . $e->getMessage());
+            $this->json(['success' => false, 'message' => 'No fue posible procesar la respuesta.'], 500);
+        }
+    }
+}
