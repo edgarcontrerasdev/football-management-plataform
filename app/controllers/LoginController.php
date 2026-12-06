@@ -191,6 +191,16 @@ class LoginController
     {
         Auth::start();
 
+        // El cierre de sesión también es una operación protegida.
+        $token = $_POST['_csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
+        if (
+            ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST'
+            || !Auth::validateCsrfToken(is_string($token) ? $token : null)
+        ) {
+            http_response_code(403);
+            exit('Solicitud no válida. Actualiza la página e inténtalo nuevamente.');
+        }
+
         Auth::logout();
 
         header('Location: /afec/public/index.php?page=login');
