@@ -976,6 +976,26 @@
                 ]);
 
                 if ($ligaId !== null) {
+                    // Bloquea la vigencia de temporada y vínculo para evitar
+                    // registrar solicitudes nuevas en temporadas históricas.
+                    $vigencia = $this->db->prepare("
+                        SELECT lt.id
+                        FROM tb_liga_temporadas lt
+                        INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+                        WHERE lt.liga_id = :liga_id
+                          AND lt.temporada_id = :temporada_id
+                          AND lt.estado = 'activo'
+                          AND t.estado = 'activa'
+                        FOR UPDATE
+                    ");
+                    $vigencia->execute([
+                        ':liga_id' => $ligaId,
+                        ':temporada_id' => $temporadaId
+                    ]);
+                    if (!$vigencia->fetchColumn()) {
+                        throw new RuntimeException('La temporada o su autorización ya no está activa.');
+                    }
+
                     $stmtInscripcion = $this->db->prepare("
                         INSERT INTO tb_liga_equipos
                             (liga_temporada_id, equipo_id, estado_participacion, fecha_solicitud, usuario_solicitante_id)
