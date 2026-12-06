@@ -1193,10 +1193,13 @@ class Liga
         $this->pdo->beginTransaction();
         try {
             $consulta = $this->pdo->prepare("
-                SELECT lt.temporada_id, t.temporada
+                SELECT lt.temporada_id, t.temporada, t.estado AS estado_temporada
                 FROM tb_liga_temporadas lt
                 INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
-                WHERE lt.id = :id AND lt.liga_id = :liga_id AND lt.estado = 'pendiente'
+                WHERE lt.id = :id
+                  AND lt.liga_id = :liga_id
+                  AND lt.estado = 'pendiente'
+                  AND t.estado NOT IN ('finalizada', 'cerrada')
                 FOR UPDATE
             ");
             $consulta->execute([':id' => $ligaTemporadaId, ':liga_id' => $ligaId]);
@@ -1259,11 +1262,20 @@ class Liga
             $liga = $this->pdo->prepare("SELECT nombre FROM tb_ligas WHERE id = :id FOR UPDATE");
             $liga->execute([':id' => $ligaId]);
             $ligaNombre = $liga->fetchColumn();
-            $temporada = $this->pdo->prepare("SELECT temporada FROM tb_temporadas WHERE id = :id");
+            $temporada = $this->pdo->prepare("
+                SELECT temporada, estado
+                FROM tb_temporadas
+                WHERE id = :id
+                FOR UPDATE
+            ");
             $temporada->execute([':id' => $temporadaId]);
-            $temporadaNombre = $temporada->fetchColumn();
-            if (!$ligaNombre || !$temporadaNombre) {
+            $datosTemporada = $temporada->fetch(PDO::FETCH_ASSOC);
+            $temporadaNombre = $datosTemporada['temporada'] ?? null;
+            if (!$ligaNombre || !$datosTemporada) {
                 throw new InvalidArgumentException('La liga o temporada no existe.');
+            }
+            if (in_array($datosTemporada['estado'], ['finalizada', 'cerrada'], true)) {
+                throw new InvalidArgumentException('No se puede solicitar una vinculación para una temporada histórica.');
             }
 
             $existente = $this->pdo->prepare("
