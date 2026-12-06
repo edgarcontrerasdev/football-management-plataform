@@ -18,6 +18,20 @@ class LoginController
 
         Auth::start();
 
+        // El endpoint público de autenticación también exige POST y token CSRF.
+        $csrfToken = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? $_POST['_csrf_token'] ?? null;
+        if (
+            ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST'
+            || !Auth::validateCsrfToken(is_string($csrfToken) ? $csrfToken : null)
+        ) {
+            http_response_code(403);
+            echo json_encode([
+                'success' => false,
+                'mensaje' => 'La sesión del formulario expiró. Actualiza la página e inténtalo nuevamente.'
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
         /*
          * ---------------------------------------------------------
          * 1. Leer información enviada
