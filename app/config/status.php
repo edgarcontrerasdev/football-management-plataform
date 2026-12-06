@@ -33,7 +33,7 @@ return [
             'icon'      => 'ban'
         ],
         'borrador'      =>[
-            'label'     => 'Borrador',
+            'label'     => 'Planeada',
             'color'     => 'secondary',
             'icon'      => 'pause'
         ],
