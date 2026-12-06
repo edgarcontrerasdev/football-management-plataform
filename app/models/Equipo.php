@@ -403,6 +403,97 @@ class Equipo{
         return (int) $this->pdo->lastInsertId();
     }
 
+
+    /**
+     * El equipo titular aprueba o rechaza su solicitud de participación.
+     * La fila se conserva siempre para mantener el historial por temporada.
+     */
+    public function resolverSolicitudParticipacion(
+        int $ligaEquipoId,
+        int $equipoId,
+        string $decision,
+        int $usuarioId
+    ): bool {
+        if (!in_array($decision, ['aprobar', 'rechazar'], true)) {
+            throw new InvalidArgumentException('La decisión indicada no es válida.');
+        }
+        if ($ligaEquipoId <= 0 || $equipoId <= 0 || $usuarioId <= 0) {
+            throw new InvalidArgumentException('Faltan datos para resolver la solicitud.');
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $consulta = $this->pdo->prepare("
+                SELECT le.estado_participacion, lt.liga_id, lt.temporada_id,
+                       e.nombre AS equipo, l.nombre AS liga, t.temporada
+                FROM tb_liga_equipos le
+                INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                INNER JOIN tb_equipos e ON e.id = le.equipo_id
+                INNER JOIN tb_ligas l ON l.id = lt.liga_id
+                INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+                WHERE le.id = :liga_equipo_id
+                  AND le.equipo_id = :equipo_id
+                  AND le.estado_participacion = 'pendiente'
+                FOR UPDATE
+            ");
+            $consulta->execute([
+                ':liga_equipo_id' => $ligaEquipoId,
+                ':equipo_id' => $equipoId
+            ]);
+            $registro = $consulta->fetch(PDO::FETCH_ASSOC);
+
+            if (!$registro) {
+                $this->pdo->rollBack();
+                return false;
+            }
+
+            $estado = $decision === 'aprobar' ? 'activo' : 'rechazado';
+            $actualizar = $this->pdo->prepare("
+                UPDATE tb_liga_equipos
+                SET estado_participacion = :estado,
+                    fecha_alta = CASE WHEN :estado_fecha = 'activo' THEN NOW() ELSE fecha_alta END,
+                    fecha_respuesta = NOW(),
+                    usuario_respuesta_id = :usuario_id
+                WHERE id = :id
+                  AND equipo_id = :equipo_id
+                  AND estado_participacion = 'pendiente'
+            ");
+            $actualizar->execute([
+                ':estado' => $estado,
+                ':estado_fecha' => $estado,
+                ':usuario_id' => $usuarioId,
+                ':id' => $ligaEquipoId,
+                ':equipo_id' => $equipoId
+            ]);
+
+            if ($actualizar->rowCount() !== 1) {
+                $this->pdo->rollBack();
+                return false;
+            }
+
+            $historial = $this->pdo->prepare("
+                INSERT INTO tb_liga_historial
+                    (liga_id, usuario_id, accion, campo, valor_anterior, valor_nuevo, descripcion)
+                VALUES (:liga_id, :usuario_id, :accion, 'consentimiento_equipo', 'pendiente', :nuevo, :descripcion)
+            ");
+            $historial->execute([
+                ':liga_id' => (int) $registro['liga_id'],
+                ':usuario_id' => $usuarioId,
+                ':accion' => $decision === 'aprobar' ? 'equipo_aprueba_participacion' : 'equipo_rechaza_participacion',
+                ':nuevo' => $estado . ' · ' . $registro['equipo'] . ' / ' . $registro['temporada'],
+                ':descripcion' => $decision === 'aprobar'
+                    ? 'El equipo titular otorgó su consentimiento para participar en la liga durante esta temporada.'
+                    : 'El equipo titular rechazó la solicitud de participación en esta temporada.'
+            ]);
+
+            $this->pdo->commit();
+            return true;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            throw $e;
+        }
+    }
+
 }
 
 ?>
