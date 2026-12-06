@@ -43,23 +43,33 @@ class Afiliado
     /**
      * Búsqueda nominal acotada; los resultados incluyen afiliaciones históricas.
      */
-    public function buscarPorNombre(string $termino, int $limite = 20): array
+    public function buscarPorNombre(string $termino, int $limite = 20, array $ligasVisibles = []): array
     {
         $termino = trim(preg_replace('/\\s+/', ' ', $termino));
-        if (mb_strlen($termino) < 3) {
+        $ligasVisibles = array_values(array_unique(array_filter(array_map('intval', $ligasVisibles), static fn(int $id): bool => $id > 0)));
+        if (mb_strlen($termino) < 3 || !$ligasVisibles) {
             return [];
         }
 
         $limite = max(1, min($limite, 50));
+        $marcadores = implode(',', array_fill(0, count($ligasVisibles), '?'));
         $stmt = $this->pdo->prepare("
             SELECT a.id, a.nombres, a.apellido_paterno, a.apellido_materno, a.estado
             FROM tb_afiliados a
             WHERE CONCAT_WS(' ', a.nombres, a.apellido_paterno, a.apellido_materno)
-                  LIKE :termino
+                  LIKE ?
+              AND EXISTS (
+                  SELECT 1
+                  FROM tb_afiliaciones af
+                  INNER JOIN tb_liga_equipos le ON le.id = af.liga_equipo_id
+                  INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                  WHERE af.afiliado_id = a.id
+                    AND lt.liga_id IN ($marcadores)
+              )
             ORDER BY a.apellido_paterno, a.apellido_materno, a.nombres
             LIMIT {$limite}
         ");
-        $stmt->execute([':termino' => '%' . $termino . '%']);
+        $stmt->execute(array_merge(['%' . $termino . '%'], $ligasVisibles));
         $resultados = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         foreach ($resultados as &$afiliado) {
