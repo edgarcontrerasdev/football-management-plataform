@@ -195,6 +195,7 @@ class Equipo{
     {
         $sql = "
             SELECT
+                le.id AS liga_equipo_id,
                 l.id AS liga_id,
                 l.nombre AS liga,
                 t.id AS temporada_id,
