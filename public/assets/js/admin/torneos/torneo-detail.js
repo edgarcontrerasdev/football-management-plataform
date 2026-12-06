@@ -65,6 +65,52 @@
                 .catch(function () { Swal.fire('Error', 'Error de conexión', 'error'); })
                 .finally(function () { btnGuardar.innerHTML = '<i class="fas fa-save"></i> Guardar cambios'; refrescarTodo(); });
         });
+        const formCancelarTorneo = document.getElementById('formCancelarTorneo');
+        if (formCancelarTorneo) formCancelarTorneo.addEventListener('submit', function (event) {
+            event.preventDefault();
+            Swal.fire({
+                icon: 'warning',
+                title: '¿Cancelar torneo?',
+                text: 'El torneo se conservará como histórico y ya no admitirá modificaciones.',
+                showCancelButton: true,
+                confirmButtonText: 'Sí, cancelar',
+                cancelButtonText: 'Volver',
+                confirmButtonColor: '#b91c1c'
+            }).then(function (result) {
+                if (!result.isConfirmed) return;
+                const button = formCancelarTorneo.querySelector('button[type="submit"]');
+                if (button) button.disabled = true;
+                fetch(formCancelarTorneo.action, {
+                    method: 'POST',
+                    body: new FormData(formCancelarTorneo)
+                })
+                    .then(function (response) {
+                        return response.json().then(function (payload) {
+                            return { ok: response.ok, payload: payload };
+                        });
+                    })
+                    .then(function (result) {
+                        if (!result.ok || !result.payload.success) {
+                            throw new Error(result.payload.msj || 'No fue posible cancelar el torneo.');
+                        }
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Torneo cancelado',
+                            text: 'El historial se conservó correctamente.',
+                            confirmButtonText: 'Aceptar'
+                        }).then(function () {
+                            window.location.href = 'index.php?page=torneos';
+                        });
+                    })
+                    .catch(function (error) {
+                        Swal.fire('Error', error.message || 'No fue posible cancelar el torneo.', 'error');
+                    })
+                    .finally(function () {
+                        if (button) button.disabled = false;
+                    });
+            });
+        });
+
         const formBloque = document.getElementById('formBloque');
         if (formBloque) formBloque.addEventListener('submit', function (event) {
             event.preventDefault();
