@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS tb_autorizaciones_afiliacion_equipo (
     CONSTRAINT fk_aut_afiliacion_equipo_afiliacion
         FOREIGN KEY (afiliacion_id) REFERENCES tb_afiliaciones(id),
     CONSTRAINT uq_aut_afiliacion_pendiente
-        UNIQUE (liga_equipo_id, afiliado_id, estado_pendiente),
+        UNIQUE (liga_equipo_id, afiliado_id, rol_id, estado_pendiente),
     INDEX idx_aut_afiliacion_equipo_estado (equipo_id, estado, created_at),
     INDEX idx_aut_afiliacion_solicitante (usuario_solicitante_id, estado)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
