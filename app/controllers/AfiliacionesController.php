@@ -32,6 +32,11 @@ final class AfiliacionesController
             $this->json(['success' => false, 'message' => 'Método no permitido.'], 405);
             return false;
         }
+        $token = $_POST['_csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
+        if (!Auth::validateCsrfToken(is_string($token) ? $token : null)) {
+            $this->json(['success' => false, 'message' => 'La sesión del formulario expiró. Actualiza la página e inténtalo nuevamente.'], 419);
+            return false;
+        }
         return true;
     }
 
