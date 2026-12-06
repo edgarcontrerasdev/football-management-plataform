@@ -171,24 +171,66 @@ final class AfiliacionesController
         ]);
     }
 
+    /** Limita consultas repetitivas por usuario y sesión. */
+    private function limitarBusquedas(): bool
+    {
+        $usuarioId = Auth::id();
+        $clave = 'afec_busquedas_afiliados_' . (int) $usuarioId;
+        $ahora = time();
+        $intentos = $_SESSION[$clave] ?? [];
+        if (!is_array($intentos)) $intentos = [];
+
+        $intentos = array_values(array_filter(
+            $intentos,
+            static fn($marca): bool => is_int($marca) && $marca > ($ahora - 60)
+        ));
+
+        if (count($intentos) >= 20) {
+            header('Retry-After: 60');
+            header('Cache-Control: no-store');
+            $this->json(['success' => false, 'message' => 'Has realizado demasiadas búsquedas. Espera un minuto e inténtalo de nuevo.'], 429);
+            return false;
+        }
+
+        $intentos[] = $ahora;
+        $_SESSION[$clave] = $intentos;
+        return true;
+    }
+
     /** Búsqueda protegida por CURP/NUI o nombre. */
     public function buscar(): void
     {
+        header('Cache-Control: no-store');
         if (!in_array(Auth::role(), ['LIGA', 'ORGANISMO'], true)) {
             $this->json(['success' => false, 'message' => 'No tienes permiso para buscar afiliados.'], 403);
             return;
         }
+        if (!$this->limitarBusquedas()) return;
 
         try {
             $tipo = strtoupper(trim((string) ($_GET['tipo'] ?? '')));
             $valor = trim((string) ($_GET['valor'] ?? ''));
+            if ($valor === '' || mb_strlen($valor) > 100) {
+                $this->json(['success' => false, 'message' => 'El dato de búsqueda está vacío o supera la longitud permitida.'], 422);
+                return;
+            }
+
             if (in_array($tipo, ['CURP', 'NUI'], true)) {
                 $resultado = $this->afiliadoModel->buscarPorIdentificador($tipo, $valor);
                 $this->json(['success' => true, 'resultados' => $resultado ? [$this->filtrarHistorial($resultado)] : []]);
                 return;
             }
+            if ($tipo !== 'NOMBRE') {
+                $this->json(['success' => false, 'message' => 'Tipo de búsqueda no válido.'], 422);
+                return;
+            }
 
-            $resultados = array_map([$this, 'filtrarHistorial'], $this->afiliadoModel->buscarPorNombre($valor));
+            if (mb_strlen(trim(preg_replace('/\\s+/', ' ', $valor))) < 3) {
+                $this->json(['success' => false, 'message' => 'Escribe al menos tres caracteres para buscar por nombre.'], 422);
+                return;
+            }
+
+            $resultados = array_map([$this, 'filtrarHistorial'], $this->afiliadoModel->buscarPorNombre($valor, 20));
             $this->json(['success' => true, 'resultados' => $resultados]);
         } catch (InvalidArgumentException $e) {
             $this->json(['success' => false, 'message' => $e->getMessage()], 422);
