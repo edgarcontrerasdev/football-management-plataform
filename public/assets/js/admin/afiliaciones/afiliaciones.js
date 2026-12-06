@@ -4,6 +4,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const requestForm = document.getElementById('afiliacion-solicitar');
     const results = document.getElementById('af-resultados');
     const selected = document.getElementById('af-afiliado');
+    const csrfToken = document.querySelector('input[name="_csrf_token"]')?.value || '';
     document.querySelectorAll('form[action*="action=responder"]').forEach(form => {
         form.addEventListener('submit', async event => {\n            event.preventDefault();\n            const submitter = event.submitter;\n            if (submitter && submitter.value === 'rechazar' && !window.confirm('¿Rechazar esta solicitud de afiliación?')) return;\n            const data = new FormData(form);\n            if (submitter) data.set(submitter.name, submitter.value);\n            try {\n                const response = await fetch(form.action, {method:'POST', body:data, headers:{'Accept':'application/json'}});\n                const result = await response.json();\n                if (!response.ok || !result.success) throw new Error(result.message || 'No fue posible procesar la solicitud.');\n                const row = form.closest('tr'); if (row) row.remove();\n                window.alert(result.message);\n            } catch (error) { window.alert(error.message); }\n        });\n    });\n    if (!searchForm || !results || !selected) return;
 
@@ -57,6 +58,8 @@ document.addEventListener('DOMContentLoaded', () => {
             selected.appendChild(option); selected.value = data.afiliado_id; selected.disabled = false;
             results.innerHTML = '<div class="alert alert-success mb-0">'+escapeHtml(data.message)+'</div>';
             createForm.reset();
+            const createToken = createForm.querySelector('input[name="_csrf_token"]');
+            if (createToken) createToken.value = csrfToken;
         } catch (error) {
             results.innerHTML = '<div class="alert alert-danger mb-0">'+escapeHtml(error.message)+'</div>';
         }
@@ -69,7 +72,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const data = await response.json();
             if (!response.ok || !data.success) throw new Error(data.message || 'No fue posible enviar la solicitud.');
             window.alert(data.message);
-            requestForm.reset(); selected.innerHTML = '<option value="">Primero busca o registra un jugador</option>'; selected.disabled = true;
+            requestForm.reset();
+            const requestToken = requestForm.querySelector('input[name="_csrf_token"]');
+            if (requestToken) requestToken.value = csrfToken;
+            selected.innerHTML = '<option value="">Primero busca o registra un jugador</option>'; selected.disabled = true;
         } catch (error) { window.alert(error.message); }
     });
 });
