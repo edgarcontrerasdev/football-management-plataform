@@ -457,7 +457,7 @@ class Temporada
         $stmt = $this->pdo->prepare("
             UPDATE tb_temporadas
             SET estado = 'cerrada', es_actual = 0
-            WHERE id = :id AND estado IN ('activa', 'finalizada')
+            WHERE id = :id AND estado = 'finalizada'
         ");
         $stmt->execute([':id' => (int) $id]);
         return $stmt->rowCount() > 0;
