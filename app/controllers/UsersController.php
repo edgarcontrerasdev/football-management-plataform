@@ -603,6 +603,11 @@ class UsersController
 
     public function disable($id): void
     {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            http_response_code(405);
+            exit('Método no permitido.');
+        }
+
         $this->requireManager();
         $target = $this->userModel->findById((int) $id);
         if (!$target) {
