@@ -68,6 +68,7 @@
 
         const headers = new Headers(options.headers || (resource instanceof Request ? resource.headers : undefined));
         headers.set('X-CSRF-TOKEN', token);
+        headers.set('X-Requested-With', 'XMLHttpRequest');
 
         let body = options.body;
         if (body instanceof FormData) {
