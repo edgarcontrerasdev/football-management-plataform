@@ -95,6 +95,77 @@ final class AfiliacionesController
         return false;
     }
 
+
+    /** Pantalla principal del módulo y datos para solicitudes/consentimientos. */
+    public function index(): void
+    {
+        $rol = Auth::role();
+        if (!in_array($rol, ['LIGA', 'ORGANISMO', 'EQUIPO'], true)) {
+            http_response_code(403);
+            view('403.php');
+            return;
+        }
+
+        $participaciones = [];
+        $rolesFuncionales = [];
+        $pendientes = [];
+
+        if (in_array($rol, ['LIGA', 'ORGANISMO'], true)) {
+            $ligas = $this->ligasVisibles();
+            if ($ligas) {
+                $marks = implode(',', array_fill(0, count($ligas), '?'));
+                $stmt = $this->db->prepare("
+                    SELECT le.id AS liga_equipo_id, le.equipo_id, e.nombre AS equipo,
+                           l.nombre AS liga, t.temporada
+                    FROM tb_liga_equipos le
+                    INNER JOIN tb_equipos e ON e.id = le.equipo_id
+                    INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                    INNER JOIN tb_ligas l ON l.id = lt.liga_id
+                    INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+                    WHERE lt.liga_id IN ($marks)
+                      AND lt.estado = 'activo' AND t.estado = 'activa'
+                      AND le.estado_participacion = 'activo'
+                    ORDER BY l.nombre, e.nombre
+                ");
+                $stmt->execute($ligas);
+                $participaciones = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            }
+            $rolesFuncionales = $this->db->query("
+                SELECT id, nombre FROM tb_roles_funcionales
+                WHERE estado = 'activo' ORDER BY nombre
+            ")->fetchAll(PDO::FETCH_ASSOC);
+        } else {
+            $ids = $this->equiposDelUsuario();
+            if ($ids) {
+                $marks = implode(',', array_fill(0, count($ids), '?'));
+                $stmt = $this->db->prepare("
+                    SELECT au.id, au.rol_solicitante, au.created_at,
+                           a.nombres, a.apellido_paterno, a.apellido_materno,
+                           rf.nombre AS rol_funcional, l.nombre AS liga,
+                           t.temporada, au.afiliado_id
+                    FROM tb_autorizaciones_afiliacion_equipo au
+                    INNER JOIN tb_afiliados a ON a.id = au.afiliado_id
+                    INNER JOIN tb_roles_funcionales rf ON rf.id = au.rol_id
+                    INNER JOIN tb_liga_equipos le ON le.id = au.liga_equipo_id
+                    INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                    INNER JOIN tb_ligas l ON l.id = lt.liga_id
+                    INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+                    WHERE au.estado = 'pendiente' AND au.equipo_id IN ($marks)
+                    ORDER BY au.created_at
+                ");
+                $stmt->execute($ids);
+                $pendientes = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            }
+        }
+
+        view('pages.afiliaciones.index.php', [
+            'participaciones' => $participaciones,
+            'rolesFuncionales' => $rolesFuncionales,
+            'pendientes' => $pendientes,
+            'rolActual' => $rol
+        ]);
+    }
+
     /** Búsqueda protegida por CURP/NUI o nombre. */
     public function buscar(): void
     {
