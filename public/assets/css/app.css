@@ -45,3 +45,6 @@
 @import url('layout/header.css');
 @import url('layout/sidebar.css');
 @import url('layout/main.css');
+
+/* Identidad visual unificada AFEC-LAP */
+@import url('components/admin-theme.css');
