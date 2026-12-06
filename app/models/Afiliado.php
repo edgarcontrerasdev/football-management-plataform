@@ -23,8 +23,7 @@ class Afiliado
 
         $stmt = $this->pdo->prepare("
             SELECT a.id, a.nombres, a.apellido_paterno, a.apellido_materno,
-                   a.fecha_nacimiento, a.sexo, a.nacionalidad, a.foto, a.estado,
-                   i.tipo, i.mascara AS identificador_mascara
+                   a.estado, i.tipo, i.mascara AS identificador_mascara
             FROM tb_afiliado_identificadores i
             INNER JOIN tb_afiliados a ON a.id = i.afiliado_id
             WHERE i.tipo = :tipo AND i.hash_busqueda = :hash
@@ -53,8 +52,7 @@ class Afiliado
 
         $limite = max(1, min($limite, 50));
         $stmt = $this->pdo->prepare("
-            SELECT a.id, a.nombres, a.apellido_paterno, a.apellido_materno,
-                   a.fecha_nacimiento, a.sexo, a.nacionalidad, a.foto, a.estado
+            SELECT a.id, a.nombres, a.apellido_paterno, a.apellido_materno, a.estado
             FROM tb_afiliados a
             WHERE CONCAT_WS(' ', a.nombres, a.apellido_paterno, a.apellido_materno)
                   LIKE :termino
