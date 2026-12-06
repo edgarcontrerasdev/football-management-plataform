@@ -379,14 +379,14 @@ class TemporadasController{
             redirectRoute('temporadas');        //redirigimos a temporas->index
         }
 
-        //verificamos que no venga vacio el ID 
-        if (empty($_POST['id'])) {
+        // La pantalla de edición es una consulta GET: el ID se recibe por URL.
+        $id = (int) ($_GET['id'] ?? 0);
+        if ($id <= 0) {
             flashError('No se recibio el ID de la temporada');
-            redirectRoute('temporadas');        //rederigimos a temporadas->index
+            redirectRoute('temporadas');
         }
 
-        // si el ID no viene vacio 
-        $temporada = $this->temporadaModel->getById($_GET['id']);
+        $temporada = $this->temporadaModel->getById($id);
         $this->exigirGestionTemporada($temporada);   // llamamos al modelo para obtener la temporada con el ID enviado
 
         // si no existe la temporada
