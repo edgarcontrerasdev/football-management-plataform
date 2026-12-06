@@ -125,3 +125,5 @@ $h = static fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
         </div>
     <?php endif; ?>
 </div>
+
+<script src="<?= ASSETS ?>/js/admin/afiliaciones/afiliaciones.js"></script>
