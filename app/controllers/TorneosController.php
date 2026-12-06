@@ -377,8 +377,20 @@ class TorneosController{
             return;
         }
         $idLigaTorneo = (int) $torneo['liga_id'];
+        $vigenciaTorneo = $this->db->prepare("
+            SELECT t.estado AS estado_temporada, lt.estado AS estado_vinculacion
+            FROM tb_torneos tor
+            INNER JOIN tb_liga_temporadas lt ON lt.id = tor.liga_temporada_id
+            INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+            WHERE tor.id = :id
+            LIMIT 1
+        ");
+        $vigenciaTorneo->execute([':id' => (int) $id]);
+        $estadosVigencia = $vigenciaTorneo->fetch(PDO::FETCH_ASSOC) ?: [];
         $puedeGestionar = $this->puedeGestionarLiga($idLigaTorneo)
-            && !in_array(strtolower((string) ($torneo['estado'] ?? '')), ['finalizado', 'cancelado'], true);
+            && !in_array(strtolower((string) ($torneo['estado'] ?? '')), ['finalizado', 'cancelado'], true)
+            && ($estadosVigencia['estado_temporada'] ?? '') === 'activa'
+            && ($estadosVigencia['estado_vinculacion'] ?? '') === 'activo';
 
          /**
          * CALCULAR PROGRESO DEL TORNEO
