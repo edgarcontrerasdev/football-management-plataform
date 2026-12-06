@@ -2,7 +2,7 @@
 <div class="container mt-4">
 
     <h3><?= htmlspecialchars($temporada['temporada']) ?></h3>
-    <p class="text-muted" class="temporada-detail-subtitle">Detalle de temporada</p>
+    <p class="text-muted temporada-detail-subtitle">Detalle de temporada</p>
 
     <table class="table table-bordered mt-3">
         <tr>
@@ -16,19 +16,19 @@
         </tr>
         <tr>
             <th>Estado</th>
-            <td><?= ucfirst($temporada['estado']) ?></td>
+            <td><?= htmlspecialchars(ucfirst((string) $temporada['estado']), ENT_QUOTES, 'UTF-8') ?></td>
         </tr>
         <tr>
             <th>Fecha inicio</th>
-            <td><?= $temporada['fecha_inicio'] ?></td>
+            <td><?= htmlspecialchars((string) $temporada['fecha_inicio'], ENT_QUOTES, 'UTF-8') ?></td>
         </tr>
         <tr>
             <th>Fecha fin</th>
-            <td><?= $temporada['fecha_fin'] ?></td>
+            <td><?= htmlspecialchars((string) $temporada['fecha_fin'], ENT_QUOTES, 'UTF-8') ?></td>
         </tr>
         <tr>
             <th>Descripción</th>
-            <td><?= $temporada['observaciones'] ?: '—' ?></td>
+            <td><?= htmlspecialchars((string) ($temporada['observaciones'] ?? '—'), ENT_QUOTES, 'UTF-8') ?></td>
         </tr>
     </table>
 
@@ -109,13 +109,13 @@
 
     <div class="d-flex gap-2">
 
-        <?php if ($puedeGestionarTemporada && $temporada['estado'] === 'borrador'): ?>
+        <?php if ($puedeGestionarTemporada && in_array($temporada['estado'], ['borrador', 'planeada'], true)): ?>
 
-            <a href="index.php?page=temporadas&action=edit&id=<?= $temporada['id'] ?>"
+            <a href="index.php?page=temporadas&action=edit&id=<?= (int) $temporada['id'] ?>"
                class="btn btn-warning">
                Editar
             </a>
-            
+
             <form method="POST" action="index.php?page=temporadas&action=activar" class="d-inline">
                 <input type="hidden" name="id" value="<?= (int) $temporada['id']; ?>">
                 <button type="submit" class="btn btn-sm btn-success"
@@ -124,15 +124,17 @@
                 </button>
             </form>
 
-            <form method="POST" action="index.php?page=temporadas&action=delete" class="d-inline">
-                <input type="hidden" name="id" value="<?= (int) $temporada['id']; ?>">
-                <button type="submit" class="btn btn-sm btn-alert"
-                    data-confirm="¿Deseas eliminar esta temporada?">
-                    Eliminar
-                </button>
-            </form>
+            <?php if ($temporada['estado'] === 'borrador'): ?>
+                <form method="POST" action="index.php?page=temporadas&action=delete" class="d-inline">
+                    <input type="hidden" name="id" value="<?= (int) $temporada['id']; ?>">
+                    <button type="submit" class="btn btn-sm btn-alert"
+                        data-confirm="¿Deseas eliminar esta temporada?">
+                        Eliminar
+                    </button>
+                </form>
+            <?php endif; ?>
 
-        <?php elseif ($puedeGestionarTemporada && $temporada['estado'] === 'activa'): ?>
+        <?php elseif ($puedeGestionarTemporada && in_array($temporada['estado'], ['activa', 'finalizada'], true)): ?>
             <form method="POST" action="index.php?page=temporadas&action=cerrar" class="d-inline">
                 <input type="hidden" name="id" value="<?= (int) $temporada['id']; ?>">
                 <button type="submit" class="btn btn-sm btn-outline-danger"
