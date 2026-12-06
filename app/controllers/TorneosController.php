@@ -359,7 +359,8 @@ class TorneosController{
             return;
         }
         $idLigaTorneo = (int) $torneo['liga_id'];
-        $puedeGestionar = $this->puedeGestionarLiga($idLigaTorneo);
+        $puedeGestionar = $this->puedeGestionarLiga($idLigaTorneo)
+            && !in_array(strtolower((string) ($torneo['estado'] ?? '')), ['finalizado', 'cancelado'], true);
 
          /**
          * CALCULAR PROGRESO DEL TORNEO
