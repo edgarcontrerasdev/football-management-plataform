@@ -411,14 +411,21 @@ class TorneosController{
                 return;
             }
         }
-        // Solo reemplazar inscripciones después de validar todos los equipos.
-        $this->torneoModel->limpiarEquipos($torneoId);
-        foreach($equipoIds as $equipoId){
-            $this->torneoModel->asignarEquipo($torneoId, $equipoId);
+        // La sustitución completa se ejecuta como una sola operación.
+        try {
+            $this->db->beginTransaction();
+            $this->torneoModel->limpiarEquipos($torneoId);
+            foreach ($equipoIds as $equipoId) {
+                $this->torneoModel->asignarEquipo((int) $torneoId, $equipoId);
+            }
+            $this->db->commit();
+            echo json_encode(['success' => true]);
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            error_log('Error al asignar equipos al torneo: ' . $e->getMessage());
+            http_response_code(500);
+            echo json_encode(['success' => false, 'msj' => 'No fue posible guardar los participantes. No se aplicaron cambios.']);
         }
-        echo json_encode([
-            'success' => 'ok'
-        ]);
     }
 
     public function equiposInscritos($torneoId, $ligaId){
