@@ -601,15 +601,21 @@ class UsersController
         exit;
     }
 
-    public function disable($id): void
+    public function disable(): void
     {
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
             http_response_code(405);
+            header('Allow: POST');
             exit('Método no permitido.');
         }
 
         $this->requireManager();
-        $target = $this->userModel->findById((int) $id);
+        $id = (int) ($_POST['id'] ?? 0);
+        if ($id <= 0) {
+            http_response_code(400);
+            exit('Usuario no válido.');
+        }
+        $target = $this->userModel->findById($id);
         if (!$target) {
             header('Location: index.php?page=users');
             exit;
@@ -617,7 +623,7 @@ class UsersController
         $this->assertCanManageUser($target);
         try {
             $this->protectLastPlatformAdmin($target, null, true);
-            $this->userModel->disable((int) $id);
+            $this->userModel->disable($id);
             $_SESSION['success'] = 'El usuario fue desactivado.';
         } catch (RuntimeException $e) {
             $_SESSION['error'] = $e->getMessage();
