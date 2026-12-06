@@ -153,6 +153,7 @@ $escudoRuta = ASSETS . '/img/equipos/' . rawurlencode($escudoNombre);
                                             <th>Participación</th>
                                             <th>Documentación</th>
                                             <th>Registro</th>
+                                            <?php if (Auth::role() === 'EQUIPO'): ?><th>Acción</th><?php endif; ?>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -163,6 +164,20 @@ $escudoRuta = ASSETS . '/img/equipos/' . rawurlencode($escudoNombre);
                                                 <td><?= htmlspecialchars($participacion['estado_participacion'] ?? '-', ENT_QUOTES, 'UTF-8') ?></td>
                                                 <td><?= htmlspecialchars($participacion['estado_documentacion'] ?? '-', ENT_QUOTES, 'UTF-8') ?></td>
                                                 <td><?= htmlspecialchars($participacion['numero_registro'] ?? '-', ENT_QUOTES, 'UTF-8') ?></td>
+                                                <?php if (Auth::role() === 'EQUIPO'): ?>
+                                                    <td>
+                                                        <?php if (($participacion['estado_participacion'] ?? '') === 'pendiente'): ?>
+                                                            <form method="POST" action="index.php?page=equipos&action=resolverSolicitudParticipacion" class="d-flex flex-wrap gap-1">
+                                                                <input type="hidden" name="equipo_id" value="<?= (int) ($equipo['id'] ?? 0) ?>">
+                                                                <input type="hidden" name="liga_equipo_id" value="<?= (int) ($participacion['liga_equipo_id'] ?? 0) ?>">
+                                                                <button type="submit" name="decision" value="aprobar" class="btn btn-sm btn-success">Autorizar</button>
+                                                                <button type="submit" name="decision" value="rechazar" class="btn btn-sm btn-outline-danger" onclick="return confirm('¿Rechazar la solicitud de participación?')">Rechazar</button>
+                                                            </form>
+                                                        <?php else: ?>
+                                                            <span class="text-muted">—</span>
+                                                        <?php endif; ?>
+                                                    </td>
+                                                <?php endif; ?>
                                             </tr>
                                         <?php endforeach; ?>
                                     </tbody>
