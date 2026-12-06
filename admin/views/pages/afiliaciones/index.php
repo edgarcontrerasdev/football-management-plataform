@@ -31,6 +31,7 @@ $h = static fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
                                     <td><?= $h($p['rol_solicitante']) ?></td>
                                     <td>
                                         <form method="post" action="index.php?page=afiliaciones&action=responder" class="d-flex flex-wrap gap-1">
+                                            <input type="hidden" name="_csrf_token" value="<?= $h(Auth::csrfToken()) ?>">
                                             <input type="hidden" name="solicitud_id" value="<?= (int)$p['id'] ?>">
                                             <button class="btn btn-sm btn-success" name="decision" value="aprobar" data-confirm="¿Autorizar el inicio del trámite de afiliación?">Autorizar</button>
                                             <button class="btn btn-sm btn-outline-danger" name="decision" value="rechazar">Rechazar</button>
@@ -74,6 +75,7 @@ $h = static fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
                         <h5 class="mb-1">Registrar nueva ficha</h5>
                         <p class="text-muted small">Solo registra una persona después de comprobar que no existe. Esto no la afilia automáticamente.</p>
                         <form id="afiliacion-crear" action="index.php?page=afiliaciones&action=crear" method="post">
+                            <input type="hidden" name="_csrf_token" value="<?= $h(Auth::csrfToken()) ?>">
                             <div class="row g-3">
                                 <div class="col-md-6"><label class="form-label">Nombre(s)</label><input class="form-control" name="nombres" required></div>
                                 <div class="col-md-6"><label class="form-label">Apellido paterno</label><input class="form-control" name="apellido_paterno" required></div>
@@ -96,6 +98,7 @@ $h = static fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
                 <h5 class="mb-1">Solicitar afiliación</h5>
                 <p class="text-muted small">Selecciona una participación activa. El equipo titular deberá autorizar antes de que se genere la afiliación.</p>
                 <form id="afiliacion-solicitar" action="index.php?page=afiliaciones&action=solicitar" method="post">
+                    <input type="hidden" name="_csrf_token" value="<?= $h(Auth::csrfToken()) ?>">
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label class="form-label">Jugador encontrado</label>
