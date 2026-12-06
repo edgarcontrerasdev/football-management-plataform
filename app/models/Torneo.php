@@ -40,8 +40,18 @@ class Torneo{
         return $stm->fetch(PDO::FETCH_ASSOC);
     }
 
+    /**
+     * Retira participantes sin eliminar su rastro histórico.
+     * Los partidos y reportes históricos pueden seguir referenciando estas filas.
+     */
     public function limpiarEquipos($torneoId){
-        $sql = "DELETE FROM tb_torneo_equipos WHERE torneo_id = :torneoId";
+        $sql = "UPDATE tb_torneo_equipos
+                SET estado_inscripcion = 'retirado',
+                    fecha_retiro = COALESCE(fecha_retiro, NOW()),
+                    motivo_retiro = COALESCE(motivo_retiro, 'Retiro por actualización de participantes'),
+                    updated_at = NOW()
+                WHERE torneo_id = :torneoId
+                  AND estado_inscripcion <> 'retirado'";
         $stm = $this->pdo->prepare($sql);
         $stm->execute([':torneoId' => $torneoId]);
     }
