@@ -300,4 +300,63 @@ final class AfiliacionesController
             $this->json(['success' => false, 'message' => 'No fue posible procesar la respuesta.'], 500);
         }
     }
+
+    /** Alta de ficha personal; todavía no crea afiliación ni concede derechos deportivos. */
+    public function crear(): void
+    {
+        if (!$this->exigirMetodoPost()) return;
+        if (!in_array(Auth::role(), ['LIGA', 'ORGANISMO'], true)) {
+            $this->json(['success' => false, 'message' => 'No tienes permiso para registrar afiliados.'], 403);
+            return;
+        }
+
+        $identificadores = [];
+        foreach (['CURP', 'NUI'] as $tipo) {
+            $valor = trim((string) ($_POST[strtolower($tipo)] ?? ''));
+            if ($valor !== '') $identificadores[] = ['tipo' => $tipo, 'valor' => $valor];
+        }
+        if (!$identificadores) {
+            $this->json(['success' => false, 'message' => 'Registra al menos una CURP o NUI.'], 422);
+            return;
+        }
+
+        try {
+            foreach ($identificadores as $identificador) {
+                if ($this->afiliadoModel->buscarPorIdentificador($identificador['tipo'], $identificador['valor'])) {
+                    $this->json([
+                        'success' => false,
+                        'message' => 'El identificador ya está registrado. Busca a la persona y revisa su historial antes de continuar.'
+                    ], 409);
+                    return;
+                }
+            }
+
+            $afiliadoId = $this->afiliadoModel->crear([
+                'nombres' => $_POST['nombres'] ?? '',
+                'apellido_paterno' => $_POST['apellido_paterno'] ?? '',
+                'apellido_materno' => $_POST['apellido_materno'] ?? '',
+                'fecha_nacimiento' => $_POST['fecha_nacimiento'] ?? null,
+                'sexo' => $_POST['sexo'] ?? null,
+                'nacionalidad' => $_POST['nacionalidad'] ?? 'Mexicana'
+            ], $identificadores);
+
+            $this->json([
+                'success' => true,
+                'message' => 'Ficha creada. Para iniciar una afiliación será necesaria la autorización del equipo.',
+                'afiliado_id' => $afiliadoId
+            ], 201);
+        } catch (InvalidArgumentException $e) {
+            $this->json(['success' => false, 'message' => $e->getMessage()], 422);
+        } catch (PDOException $e) {
+            if ($e->getCode() === '23000') {
+                $this->json(['success' => false, 'message' => 'El identificador ya fue registrado por otro usuario. Busca a la persona antes de intentar nuevamente.'], 409);
+                return;
+            }
+            error_log('AfiliacionesController::crear: ' . $e->getMessage());
+            $this->json(['success' => false, 'message' => 'No fue posible crear la ficha.'], 500);
+        } catch (Throwable $e) {
+            error_log('AfiliacionesController::crear: ' . $e->getMessage());
+            $this->json(['success' => false, 'message' => 'No fue posible crear la ficha.'], 500);
+        }
+    }
 }
