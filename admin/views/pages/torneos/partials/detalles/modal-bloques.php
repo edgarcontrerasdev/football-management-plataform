@@ -1,6 +1,6 @@
 <div class="modal fade" id="modalBloque" tabindex="-1">
     <div class="modal-dialog modal-lg">
-        <form class="modal-content" id="formBloque">
+        <form class="modal-content" id="formBloque" method="POST">
 
             <div class="modal-header bg-dark text-white">
                 <h5 class="modal-title">
