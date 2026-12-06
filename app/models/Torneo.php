@@ -57,7 +57,17 @@ class Torneo{
     }
 
     public function asignarEquipo($torneoId, $equipoId){
-        $sql = 'INSERT INTO tb_torneo_equipos (torneo_id, equipo_id) VALUES (:torneoId, :equipoId)';
+        $sql = "INSERT INTO tb_torneo_equipos
+                    (torneo_id, equipo_id, tipo_inscripcion, estado_inscripcion, fecha_inscripcion)
+                VALUES
+                    (:torneoId, :equipoId, 'normal', 'pendiente', NOW())
+                ON DUPLICATE KEY UPDATE
+                    estado_inscripcion = 'pendiente',
+                    fecha_inscripcion = NOW(),
+                    fecha_autorizacion = NULL,
+                    fecha_retiro = NULL,
+                    motivo_retiro = NULL,
+                    updated_at = NOW()";
         $stm = $this->pdo->prepare($sql);
         $stm->execute([
             ':torneoId' => $torneoId,
@@ -66,8 +76,10 @@ class Torneo{
     }
 
     public function totalEquiposInscritos($torneoId){
-        $sql = "SELECT COUNT(*) AS totalEquiposInscritos FROM tb_torneo_equipos te WHERE 
-        te.torneo_id = :torneoId";
+        $sql = "SELECT COUNT(*) AS totalEquiposInscritos
+                FROM tb_torneo_equipos te
+                WHERE te.torneo_id = :torneoId
+                  AND te.estado_inscripcion <> 'retirado'";
         $stm = $this->pdo->prepare($sql);
         $stm->execute([
             ':torneoId' => $torneoId
@@ -161,12 +173,16 @@ class Torneo{
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    /**
+     * Un torneo con historial no se elimina físicamente.
+     * Se marca cancelado para conservar equipos, partidos y resultados vinculados.
+     */
     public function eliminar($id){
-        $sql ="DELETE FROM tb_torneos WHERE id = :id";
+        $sql = "UPDATE tb_torneos
+                SET estado = 'cancelado', updated_at = NOW()
+                WHERE id = :id";
         $stm = $this->pdo->prepare($sql);
-        return $stm->execute([
-            ':id' => $id
-        ]);
+        return $stm->execute([':id' => $id]);
     }
 
     public function actualizar($id, $data)
@@ -295,7 +311,10 @@ class Torneo{
 
     public function tieneEquipos($torneoId)
     {
-        $sql = "SELECT COUNT(*) FROM tb_torneo_equipos WHERE torneo_id = ?";
+        $sql = "SELECT COUNT(*)
+                FROM tb_torneo_equipos
+                WHERE torneo_id = ?
+                  AND estado_inscripcion <> 'retirado'";
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute([$torneoId]);
         return $stmt->fetchColumn() > 0;
