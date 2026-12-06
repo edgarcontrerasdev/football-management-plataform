@@ -70,7 +70,7 @@ document.addEventListener('DOMContentLoaded', function () {
         };
 
         if (typeof Swal === 'undefined') {
-            if (window.confirm(config.title + '\\n' + config.text)) submit();
+            if (window.confirm(config.title + '\n' + config.text)) submit();
             return;
         }
 
