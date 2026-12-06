@@ -55,6 +55,11 @@ class Router
             'permission' => null
         ],
 
+        'afiliaciones' => [
+            'controller' => 'AfiliacionesController',
+            'permission' => null
+        ],
+
         'torneos' => [
             'controller' => 'TorneosController',
             'permission' => 'torneos.ver'
