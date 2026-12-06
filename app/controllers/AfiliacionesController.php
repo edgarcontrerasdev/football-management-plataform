@@ -257,36 +257,11 @@ final class AfiliacionesController
             return;
         }
 
-        $stmt = $this->db->prepare("
-            SELECT le.id, le.equipo_id, lt.liga_id, lt.estado AS estado_temporada,
-                   t.estado AS estado_general
-            FROM tb_liga_equipos le
-            INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
-            INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
-            WHERE le.id = :id AND le.estado_participacion = 'activo'
-            LIMIT 1
-        ");
-        $stmt->execute([':id' => $ligaEquipoId]);
-        $participacion = $stmt->fetch(PDO::FETCH_ASSOC);
-        if (!$participacion || $participacion['estado_temporada'] !== 'activo' || $participacion['estado_general'] !== 'activa'
-            || !$this->puedeGestionarLiga((int) $participacion['liga_id'])) {
-            $this->json(['success' => false, 'message' => 'No puedes tramitar afiliaciones para esta participación o temporada.'], 403);
-            return;
-        }
-
-        $validar = $this->db->prepare("SELECT 1 FROM tb_afiliados WHERE id = :id AND estado = 'activo'");
-        $validar->execute([':id' => $afiliadoId]);
-        $rol = $this->db->prepare("SELECT 1 FROM tb_roles_funcionales WHERE id = :id AND estado = 'activo'");
-        $rol->execute([':id' => $rolId]);
-        if (!$validar->fetchColumn() || !$rol->fetchColumn()) {
-            $this->json(['success' => false, 'message' => 'El afiliado o rol funcional no está disponible.'], 422);
-            return;
-        }
-
         try {
             $this->db->beginTransaction();
 
-            // Serializa solicitudes y autorizaciones para la misma persona.
+            // Bloqueo común por persona: serializa las solicitudes y respuestas
+            // para impedir trámites duplicados incluso con peticiones concurrentes.
             $bloqueoAfiliado = $this->db->prepare("
                 SELECT id
                 FROM tb_afiliados
@@ -296,7 +271,42 @@ final class AfiliacionesController
             $bloqueoAfiliado->execute([':id' => $afiliadoId]);
             if (!$bloqueoAfiliado->fetchColumn()) {
                 $this->db->rollBack();
-                $this->json(['success' => false, 'message' => 'El afiliado ya no está disponible.'], 422);
+                $this->json(['success' => false, 'message' => 'El afiliado no existe o ya no está disponible.'], 422);
+                return;
+            }
+
+            // La participación y sus estados se vuelven a validar dentro de la
+            // transacción para que no cambien entre la validación y el INSERT.
+            $stmt = $this->db->prepare("
+                SELECT le.id, le.equipo_id, lt.liga_id,
+                       lt.estado AS estado_temporada, t.estado AS estado_general
+                FROM tb_liga_equipos le
+                INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+                WHERE le.id = :id
+                  AND le.estado_participacion = 'activo'
+                  AND lt.estado = 'activo'
+                  AND t.estado = 'activa'
+                LIMIT 1
+                FOR UPDATE
+            ");
+            $stmt->execute([':id' => $ligaEquipoId]);
+            $participacion = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$participacion || !$this->puedeGestionarLiga((int) $participacion['liga_id'])) {
+                $this->db->rollBack();
+                $this->json(['success' => false, 'message' => 'No puedes tramitar afiliaciones para esta participación o temporada.'], 403);
+                return;
+            }
+
+            $rol = $this->db->prepare("
+                SELECT id FROM tb_roles_funcionales
+                WHERE id = :id AND estado = 'activo'
+                FOR UPDATE
+            ");
+            $rol->execute([':id' => $rolId]);
+            if (!$rol->fetchColumn()) {
+                $this->db->rollBack();
+                $this->json(['success' => false, 'message' => 'El rol funcional no está disponible.'], 422);
                 return;
             }
 
