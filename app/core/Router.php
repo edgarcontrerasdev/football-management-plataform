@@ -381,6 +381,7 @@ class Router
             'changePassword',
             'solicitar',
             'responder',
+            'resolverSolicitudParticipacion',
             'toggleState',
             'disable',
             'delete',
