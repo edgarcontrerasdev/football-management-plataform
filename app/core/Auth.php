@@ -113,6 +113,32 @@ class Auth
     }
 
     /**
+     * Devuelve un token CSRF ligado a la sesión actual.
+     */
+    public static function csrfToken(): string
+    {
+        self::start();
+        if (empty($_SESSION['_csrf_token']) || !is_string($_SESSION['_csrf_token'])) {
+            $_SESSION['_csrf_token'] = bin2hex(random_bytes(32));
+        }
+        return $_SESSION['_csrf_token'];
+    }
+
+    /**
+     * Valida el token CSRF recibido en una operación de escritura.
+     */
+    public static function validateCsrfToken(?string $token): bool
+    {
+        self::start();
+        $sessionToken = $_SESSION['_csrf_token'] ?? null;
+        return is_string($sessionToken)
+            && $sessionToken !== ''
+            && is_string($token)
+            && $token !== ''
+            && hash_equals($sessionToken, $token);
+    }
+
+    /**
      * Determina si existe una sesión autenticada.
      */
     public static function check(): bool
