@@ -24,5 +24,5 @@ ALTER TABLE tb_bloques_competencia
 ALTER TABLE tb_torneo_bloques
     ADD COLUMN IF NOT EXISTS impacta_suspensiones TINYINT(1) NOT NULL DEFAULT 0;
 
-CREATE INDEX idx_bloques_liga_temporada
-    ON tb_bloques_competencia (liga_id, temporada_id);
+ALTER TABLE tb_bloques_competencia
+    ADD INDEX IF NOT EXISTS idx_bloques_liga_temporada (liga_id, temporada_id);
