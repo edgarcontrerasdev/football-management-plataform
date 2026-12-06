@@ -890,12 +890,26 @@ class Liga
                 throw new InvalidArgumentException('La liga solo puede inscribir directamente equipos de su propiedad.');
             }
 
-            $temporada = $this->pdo->prepare("SELECT temporada FROM tb_temporadas WHERE id = :id");
-            $temporada->execute([':id' => $temporadaId]);
+            // Bloquea simultáneamente la temporada y su autorización de liga.
+            // Así una finalización/revocación concurrente no deja insertar participaciones.
+            $temporada = $this->pdo->prepare("
+                SELECT t.temporada
+                FROM tb_liga_temporadas lt
+                INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+                WHERE lt.liga_id = :liga_id
+                  AND lt.temporada_id = :temporada_id
+                  AND lt.estado = 'activo'
+                  AND t.estado = 'activa'
+                FOR UPDATE
+            ");
+            $temporada->execute([
+                ':liga_id' => $ligaId,
+                ':temporada_id' => $temporadaId
+            ]);
             $temporadaNombre = $temporada->fetchColumn();
 
             if (!$equipoNombre || !$temporadaNombre) {
-                throw new InvalidArgumentException('El equipo o la temporada no existe o no pertenece a esta liga.');
+                throw new InvalidArgumentException('El equipo, la temporada o la autorización de la liga no está disponible.');
             }
 
             $duplicado = $this->pdo->prepare("
