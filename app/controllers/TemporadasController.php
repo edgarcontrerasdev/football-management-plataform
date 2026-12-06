@@ -499,11 +499,12 @@ class TemporadasController{
         redirectRoute('temporadas');
     }
 
-    public function activar($id){
+    public function activar(){
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
             http_response_code(405);
             exit('Método no permitido.');
         }
+        $id = (int) ($_POST['id'] ?? 0);
         $temporada = $this->temporadaModel->getById($id);
         $this->exigirGestionTemporada($temporada);
         if(!$temporada){
@@ -628,7 +629,7 @@ class TemporadasController{
 
     }
 
-    public function delete($id){
+    public function delete(){
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
             http_response_code(405);
             exit('Método no permitido.');
