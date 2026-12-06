@@ -142,7 +142,7 @@ class Afiliado
     public function obtenerHistorialAfiliaciones(int $afiliadoId): array
     {
         $stmt = $this->pdo->prepare("
-            SELECT af.id AS afiliacion_id, af.estado_afiliacion, af.estado_tramite,
+            SELECT af.id AS afiliacion_id, lt.liga_id, af.estado_afiliacion, af.estado_tramite,
                    af.numero_afiliacion, af.fecha_inicio, af.fecha_fin,
                    rf.nombre AS rol_funcional,
                    e.nombre AS equipo, l.nombre AS liga,
