@@ -12,6 +12,7 @@
 
 <head>
   <meta charset="UTF-8">
+  <meta name="csrf-token" content="<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
   <title>Panel Administrativo</title>
 
   <!-- Bootstrap icons (solo para íconos de ejemplo) -->
@@ -81,7 +82,13 @@
                     <i class="bi bi-box-arrow-right"></i>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end">
-                    <li><a href="/afec/admin/index.php?page=logout" id="btnLogout" class="dropdown-item fas fa-sign-out-alt" href="#">Cerrar sesión</a></li>
+                    <li>
+                        <form action="/afec/admin/index.php?page=logout" method="POST" class="m-0">
+                            <button type="submit" id="btnLogout" class="dropdown-item">
+                                <i class="fas fa-sign-out-alt me-2"></i>Cerrar sesión
+                            </button>
+                        </form>
+                    </li>
                 </ul>
             </div>
 
@@ -152,6 +159,7 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
+    <script src="<?= ASSETS ?>/js/admin/security/csrf.js"></script>
     <script src="<?= ASSETS ?>/js/admin/layout/admin-layout.js"></script>
     <script src="<?= ASSETS ?>/js/admin/components/image-upload.js"></script>
     <script src="<?= ASSETS ?>/js/admin/tables/table-manager.js"></script>
