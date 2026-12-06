@@ -46,7 +46,7 @@ class Equipo{
     }
 
     public function getByLiga($ligaId, ?int $temporadaId = null){
-        $sql = "SELECT DISTINCT e.id, e.nombre
+        $sql = "SELECT DISTINCT e.id, e.nombre, e.siglas, e.escudo
                 FROM tb_equipos e
                 INNER JOIN tb_liga_equipos le ON le.equipo_id = e.id
                 INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
