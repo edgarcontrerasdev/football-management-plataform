@@ -130,9 +130,11 @@ class Temporada
         $this->pdo->beginTransaction();
         try {
             $temporada = $this->pdo->prepare("
-                SELECT t.organismo_id, t.temporada
+                SELECT t.organismo_id, t.temporada, t.estado
                 FROM tb_temporadas t
-                WHERE t.id = :temporada_id AND t.ambito_tipo = 'organismo'
+                WHERE t.id = :temporada_id
+                  AND t.ambito_tipo = 'organismo'
+                  AND t.estado NOT IN ('finalizada', 'cerrada')
                 FOR UPDATE
             ");
             $temporada->execute([':temporada_id' => $temporadaId]);
@@ -357,40 +359,74 @@ class Temporada
         $this->pdo->beginTransaction();
 
         try {
+            // Primero identificamos al propietario sin bloquear una temporada aislada.
+            $consulta = $this->pdo->prepare("
+                SELECT ambito_tipo, organismo_id, liga_propietaria_id
+                FROM tb_temporadas
+                WHERE id = :id
+            ");
+            $consulta->execute([':id' => (int) $id]);
+            $propiedad = $consulta->fetch(PDO::FETCH_ASSOC);
+
+            if (!$propiedad || !in_array($propiedad['ambito_tipo'], ['organismo', 'liga'], true)) {
+                throw new InvalidArgumentException('La temporada no tiene un propietario válido.');
+            }
+
+            $where = $propiedad['ambito_tipo'] === 'organismo'
+                ? "ambito_tipo = 'organismo' AND organismo_id = :propietario"
+                : "ambito_tipo = 'liga' AND liga_propietaria_id = :propietario";
+            $propietarioId = $propiedad['ambito_tipo'] === 'organismo'
+                ? (int) $propiedad['organismo_id']
+                : (int) $propiedad['liga_propietaria_id'];
+
+            // Serializa todas las activaciones del mismo propietario, incluso si
+            // dos solicitudes intentan activar temporadas diferentes al mismo tiempo.
+            $bloqueoPropietario = $this->pdo->prepare("
+                SELECT id
+                FROM tb_temporadas
+                WHERE {$where}
+                ORDER BY id
+                FOR UPDATE
+            ");
+            $bloqueoPropietario->execute([':propietario' => $propietarioId]);
+            $idsPropietario = array_map('intval', $bloqueoPropietario->fetchAll(PDO::FETCH_COLUMN));
+
+            if (!in_array((int) $id, $idsPropietario, true)) {
+                throw new RuntimeException('La temporada dejó de pertenecer al propietario esperado.');
+            }
+
             $lock = $this->pdo->prepare("
-                SELECT ambito_tipo, organismo_id, liga_propietaria_id, estado
+                SELECT estado
                 FROM tb_temporadas
                 WHERE id = :id
                 FOR UPDATE
             ");
             $lock->execute([':id' => (int) $id]);
-            $temporada = $lock->fetch(PDO::FETCH_ASSOC);
+            $estadoActual = $lock->fetchColumn();
 
-            if (!$temporada || !in_array($temporada['estado'], ['borrador', 'planeada'], true)) {
+            if (!in_array($estadoActual, ['borrador', 'planeada'], true)) {
                 throw new InvalidArgumentException('Solo se pueden activar temporadas planeadas.');
             }
-
-            $where = $temporada['ambito_tipo'] === 'organismo'
-                ? "ambito_tipo = 'organismo' AND organismo_id = :propietario"
-                : "ambito_tipo = 'liga' AND liga_propietaria_id = :propietario";
-
-            $propietarioId = $temporada['ambito_tipo'] === 'organismo'
-                ? (int) $temporada['organismo_id']
-                : (int) $temporada['liga_propietaria_id'];
 
             $finalizar = $this->pdo->prepare("
                 UPDATE tb_temporadas
                 SET estado = 'finalizada', es_actual = 0
-                WHERE {$where} AND es_actual = 1
+                WHERE {$where} AND es_actual = 1 AND id <> :id_actual
             ");
-            $finalizar->execute([':propietario' => $propietarioId]);
+            $finalizar->execute([
+                ':propietario' => $propietarioId,
+                ':id_actual' => (int) $id
+            ]);
 
             $activar = $this->pdo->prepare("
                 UPDATE tb_temporadas
                 SET estado = 'activa', es_actual = 1
-                WHERE id = :id
+                WHERE id = :id AND estado IN ('borrador', 'planeada')
             ");
             $activar->execute([':id' => (int) $id]);
+            if ($activar->rowCount() !== 1) {
+                throw new RuntimeException('No fue posible activar la temporada.');
+            }
 
             $this->pdo->commit();
             return true;
@@ -407,7 +443,7 @@ class Temporada
         $stmt = $this->pdo->prepare("
             UPDATE tb_temporadas
             SET estado = 'cerrada', es_actual = 0
-            WHERE id = :id AND estado = 'finalizada'
+            WHERE id = :id AND estado IN ('activa', 'finalizada')
         ");
         $stmt->execute([':id' => (int) $id]);
         return $stmt->rowCount() > 0;
