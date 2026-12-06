@@ -34,7 +34,7 @@
     const scanForms = root => {
         if (root instanceof HTMLFormElement) addTokenToForm(root);
         if (root.querySelectorAll) {
-            root.querySelectorAll('form[method="post"], form[method="POST"]').forEach(addTokenToForm);
+            root.querySelectorAll('form').forEach(addTokenToForm);
         }
     };
 
