@@ -350,6 +350,73 @@ class Router
 
         /*
          * ---------------------------------------------------------
+         * MÉTODOS DE ESCRITURA: SOLO POST
+         * ---------------------------------------------------------
+         *
+         * El middleware CSRF valida el origen de las peticiones de
+         * escritura, pero no sustituye la restricción del método HTTP.
+         * Esta lista impide que una acción mutante pueda ejecutarse por GET.
+         */
+        $postOnlyActions = [
+            'store',
+            'save',
+            'update',
+            'actualizar',
+            'cambiarEstado',
+            'toggleState',
+            'disable',
+            'delete',
+            'eliminar',
+            'activar',
+            'cerrar',
+            'finalizar',
+            'resolverParticipacionLiga',
+            'resolverSolicitudVinculacion',
+            'finalizarRelacion',
+            'vincularLiga',
+            'solicitarVinculacionOrganismo',
+            'vincularTemporada',
+            'resolverVinculacionTemporada',
+            'inscribirEquipo',
+            'cambiarParticipacionEquipo',
+            'asignarEquipo',
+            'asignarEquipos',
+            'guardarStep1',
+            'guardarStep2',
+            'guardarStep3',
+            'guardarStep4',
+            'guardarBloque',
+            'guardarEscudo',
+            'guardarGenerales',
+            'guardarDireccion',
+            'guardarContacto'
+        ];
+
+        if (
+            in_array($method, $postOnlyActions, true)
+            && ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST'
+        ) {
+            http_response_code(405);
+            header('Allow: POST');
+            $expectsJson = (
+                stripos($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json') !== false
+                || strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest'
+            );
+            if ($expectsJson) {
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode([
+                    'success' => false,
+                    'message' => 'Método no permitido. Esta operación requiere POST.'
+                ], JSON_UNESCAPED_UNICODE);
+            } else {
+                header('Content-Type: text/plain; charset=utf-8');
+                echo 'Método no permitido.';
+            }
+            exit;
+        }
+
+        /*
+         * ---------------------------------------------------------
          * RESOLVER PARÁMETROS
          * ---------------------------------------------------------
          */
