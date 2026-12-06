@@ -322,7 +322,7 @@ final class AfiliacionesController
             $this->json(['success' => true, 'message' => 'Solicitud enviada al equipo para su autorización.', 'solicitud_id' => (int) $this->db->lastInsertId()], 201);
         } catch (PDOException $e) {
             if ($e->getCode() === '23000') {
-                $this->json(['success' => false, 'message' => 'Ya existe una solicitud pendiente para este afiliado y equipo en esta temporada.'], 409);
+                $this->json(['success' => false, 'message' => 'Ya existe una solicitud pendiente para esta persona, participación y rol.'], 409);
                 return;
             }
             error_log('AfiliacionesController::solicitar: ' . $e->getMessage());
