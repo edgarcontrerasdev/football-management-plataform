@@ -395,7 +395,6 @@ class Router
             'resolverVinculacionTemporada',
             'inscribirEquipo',
             'cambiarParticipacionEquipo',
-            'asignarEquipo',
             'asignarEquipos',
             'guardarStep1',
             'guardarStep2',
