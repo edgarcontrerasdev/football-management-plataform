@@ -101,6 +101,9 @@
             <a href="index.php?page=dashboard" class="nav-item<?= $isActivePage('dashboard') ?>" data-key="dashboard"><i class="bi bi-speedometer2"></i><span class="label">Panel</span></a>
             <a href="index.php?page=ligas" class="nav-item<?= $isActivePage('ligas') ?>" data-key="ligas"><i class="bi bi-trophy"></i><span class="label">Ligas</span></a>
             <a href="index.php?page=equipos" class="nav-item<?= $isActivePage('equipos') ?>" data-key="equipos"><i class="bi bi-people"></i><span class="label">Equipos</span></a>
+            <?php if (in_array(Auth::role(), ['LIGA', 'ORGANISMO', 'EQUIPO'], true)): ?>
+            <a href="index.php?page=afiliaciones" class="nav-item<?= $isActivePage('afiliaciones') ?>" data-key="afiliaciones"><i class="bi bi-person-vcard"></i><span class="label">Afiliaciones</span></a>
+            <?php endif; ?>
             <?php if (in_array(Auth::role(), ['ADMIN', 'SUPERVISOR'], true)): ?>
             <a href="index.php?page=clubes" class="nav-item<?= $isActivePage('clubes') ?>" data-key="clubes"><i class="bi bi-shield"></i><span class="label">Clubes</span></a>
             <?php endif; ?>
