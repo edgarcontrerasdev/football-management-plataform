@@ -116,24 +116,30 @@
                Editar
             </a>
             
-            <a  href="index.php?page=temporadas&action=activar&id=<?= $temporada['id']; ?>"
-                class="btn btn-sm btn-success"
-                data-confirm="¿Confirmas que quieres activar esta temporada? Si aceptas se desactivara automaticamente la temporada ACTIVA">
-                Activar
-            </a>
+            <form method="POST" action="index.php?page=temporadas&action=activar" class="d-inline">
+                <input type="hidden" name="id" value="<?= (int) $temporada['id']; ?>">
+                <button type="submit" class="btn btn-sm btn-success"
+                    data-confirm="¿Confirmas que quieres activar esta temporada? Si aceptas se desactivará automáticamente la temporada ACTIVA">
+                    Activar
+                </button>
+            </form>
 
-            <a href="index.php?page=temporadas&action=delete&id=<?=  $temporada['id']; ?>"
-                class="btn btn-sm btn-alert"
-                data-confirm="Deseas eliminar esta temporada?">
-                Eliminar
-            </a>
+            <form method="POST" action="index.php?page=temporadas&action=delete" class="d-inline">
+                <input type="hidden" name="id" value="<?= (int) $temporada['id']; ?>">
+                <button type="submit" class="btn btn-sm btn-alert"
+                    data-confirm="¿Deseas eliminar esta temporada?">
+                    Eliminar
+                </button>
+            </form>
 
         <?php elseif ($puedeGestionarTemporada && $temporada['estado'] === 'activa'): ?>
-            <a  href="index.php?page=temporadas&action=cerrar&id=<?= $temporada['id']; ?>"
-                class="btn btn-sm btn-outline-danger"
-                data-confirm="¿Cerrar esta temporada?. Una vez cerrada no se podran asociar mas registros a este temporada">
-                Cerrar
-            </a>
+            <form method="POST" action="index.php?page=temporadas&action=cerrar" class="d-inline">
+                <input type="hidden" name="id" value="<?= (int) $temporada['id']; ?>">
+                <button type="submit" class="btn btn-sm btn-outline-danger"
+                    data-confirm="¿Cerrar esta temporada? Una vez cerrada no se podrán asociar más registros.">
+                    Cerrar
+                </button>
+            </form>
         <?php endif; ?>
 
         <a href="index.php?page=temporadas" class="btn btn-light">
