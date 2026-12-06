@@ -668,7 +668,7 @@ class TemporadasController{
 
         //si ocurrio un error en la consulta a la BD
         if(!$result){
-            flashError('Ocurrio un error al intentar eliminar la temporada.');
+            flashError('No se pudo eliminar la temporada. Solo se eliminan borradores sin ligas ni equipos vinculados; los registros con historial se conservan.');
             redirectRoute('temporadas');
         }
 
