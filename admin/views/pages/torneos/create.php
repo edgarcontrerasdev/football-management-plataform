@@ -94,15 +94,15 @@
             <div class="row">
                 <div class="col-md-6">
                     <label class="form-label">Temporada</label>
-                    <select id="temporada_id" class="form-select" disabled>
-                        <option value="<?= $temporadaActiva['id']; ?>"> 
-                            <?= $temporadaActiva['temporada']; ?>
-                        </option>
+                    <select id="temporada_id" class="form-select" required>
+                        <option value="">Seleccione primero una liga</option>
+                        <?php foreach (($temporadasLiga ?? []) as $temporada): ?>
+                            <option value="<?= (int) $temporada['temporada_id']; ?>"
+                                    data-liga="<?= (int) $temporada['liga_id']; ?>">
+                                <?= htmlspecialchars($temporada['temporada'], ENT_QUOTES, 'UTF-8'); ?>
+                            </option>
+                        <?php endforeach; ?>
                     </select>
-                    <div class="form-check mt-1">
-                        <input class="form-check-input" type="checkbox" id="sin_temporada">
-                        <label class="form-check-label">No aplica</label>
-                    </div>
                 </div>
 
                 <div class="col-md-6">
@@ -118,10 +118,7 @@
                         endforeach;
                         ?>
                     </select>
-                    <div class="form-check mt-1">
-                        <input class="form-check-input" type="checkbox" id="sin_liga">
-                        <label class="form-check-label">No aplica</label>
-                    </div>
+
                 </div>
             </div>
 
