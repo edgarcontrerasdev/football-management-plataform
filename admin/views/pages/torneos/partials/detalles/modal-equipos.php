@@ -66,7 +66,7 @@
                 </div>
             </div>
 
-            <form id="formEquipos">
+            <form id="formEquipos" method="POST">
                 <div class="row" id="contenedorEquipos">
                 
                 <?php 
