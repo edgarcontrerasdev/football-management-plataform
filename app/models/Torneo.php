@@ -164,7 +164,7 @@ class Torneo{
                     $holders[] = $key;
                     $params[$key] = $id;
                 }
-                $sql .= " AND t.liga_id IN (" . implode(',', $holders) . ")";
+                $sql .= " AND lt.liga_id IN (" . implode(',', $holders) . ")";
             }
         }
 
