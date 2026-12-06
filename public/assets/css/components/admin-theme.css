@@ -1,0 +1,83 @@
+/* AFEC-LAP | Lenguaje visual claro, institucional y consistente */
+:root {
+    --afec-navy: #153b68;
+    --afec-blue: #2864ad;
+    --afec-blue-soft: #eaf2fc;
+    --afec-sky: #dcecff;
+    --afec-canvas: #f1f6fc;
+    --afec-line: #e1eaf4;
+    --afec-ink: #20334b;
+    --afec-muted: #718198;
+    --afec-shadow: 0 8px 24px rgba(31, 65, 105, .07);
+}
+body { background: var(--afec-canvas); color: var(--afec-ink); }
+.header {
+    background: rgba(255,255,255,.97);
+    border-bottom: 1px solid var(--afec-line);
+    box-shadow: 0 3px 18px rgba(25,55,90,.07);
+}
+.sidebar {
+    background: linear-gradient(180deg, #1d5188 0%, #173f70 52%, #12345f 100%);
+    border-right: 0;
+}
+.sidebar .section-title { color: rgba(231,242,255,.64); }
+.nav-item { border-radius: 11px; }
+.nav-item.active {
+    background: linear-gradient(100deg, rgba(255,255,255,.19), rgba(255,255,255,.08));
+    border-color: rgba(255,255,255,.13);
+    box-shadow: inset 3px 0 0 #b8dcff;
+}
+.main { background: var(--afec-canvas); }
+.content-frame {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    padding: 8px 4px 22px;
+}
+.breadcrumbs {
+    border-bottom-color: var(--afec-line);
+    margin-bottom: 24px;
+}
+.card, .modal-content {
+    border: 1px solid var(--afec-line) !important;
+    border-radius: 15px !important;
+    box-shadow: var(--afec-shadow);
+}
+.card-header {
+    background: #fff;
+    border-bottom: 1px solid var(--afec-line);
+}
+.btn-primary {
+    background: var(--afec-blue);
+    border-color: var(--afec-blue);
+}
+.btn-primary:hover, .btn-primary:focus {
+    background: #1d508e;
+    border-color: #1d508e;
+}
+.form-control, .form-select {
+    border-color: #d8e3ef;
+    border-radius: 9px;
+    min-height: 40px;
+}
+.form-control:focus, .form-select:focus {
+    border-color: #8db8e8;
+    box-shadow: 0 0 0 .2rem rgba(40,100,173,.12);
+}
+.table { --bs-table-color: var(--afec-ink); }
+.table thead th {
+    color: #657991;
+    background: #f5f8fc;
+    border-bottom-color: var(--afec-line);
+    font-size: .76rem;
+    font-weight: 700;
+    letter-spacing: .035em;
+    text-transform: uppercase;
+}
+.table > :not(caption) > * > * { padding: .78rem .75rem; }
+.badge { font-weight: 650; }
+.admin-page-title { color: var(--afec-navy); font-weight: 750; letter-spacing: -.025em; }
+.admin-page-description { color: var(--afec-muted); }
+@media (max-width: 900px) {
+    .content-frame { padding: 4px 0 16px; }
+}
