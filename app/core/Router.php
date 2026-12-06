@@ -163,7 +163,7 @@ class Router
                     echo '<!doctype html><html lang="es"><meta charset="utf-8"><title>Solicitud no válida</title>';
                     echo '<body style="font-family:Arial,sans-serif;max-width:640px;margin:10vh auto;padding:24px">';
                     echo '<h1>Sesión expirada</h1><p>' . htmlspecialchars($message, ENT_QUOTES, 'UTF-8') . '</p>';
-                    echo '<p><a href="javascript:location.reload()">Volver a cargar la página</a></p></body></html>';
+                    echo '<p><a href="">Volver a cargar la página</a></p></body></html>';
                 }
                 exit;
             }
