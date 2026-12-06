@@ -49,23 +49,7 @@ class TorneosController{
         }
         return $this->authorization->hasScope('liga', $ligaId);
 
-        $orgIds = $this->authorization->getScopedEntityIds('organismo') ?? [];
-        if (!$orgIds) return false;
-        $holders = [];
-        $params = [':liga_id' => $ligaId];
-        foreach ($orgIds as $i => $id) {
-            $holders[] = ":org{$i}";
-            $params[":org{$i}"] = (int) $id;
-        }
-        $stmt = $this->db->prepare("
-            SELECT 1 FROM tb_liga_organismos
-            WHERE liga_id = :liga_id
-              AND organismo_id IN (" . implode(',', $holders) . ")
-              AND estado = 'activo' AND es_gestor = 1
-            LIMIT 1
-        ");
-        $stmt->execute($params);
-        return (bool) $stmt->fetchColumn();
+
     }
 
     private function puedeGestionarTorneo(array $torneo): bool
@@ -73,30 +57,25 @@ class TorneosController{
         return $this->puedeGestionarLiga((int) ($torneo['liga_id'] ?? 0));
     }
 
-    private function temporadaPerteneceALiga(int $temporadaId, int $ligaId): bool
+    private function obtenerLigaTemporadaActiva(int $temporadaId, int $ligaId): ?int
     {
-        if ($temporadaId <= 0 || $ligaId <= 0) return false;
+        if ($temporadaId <= 0 || $ligaId <= 0) return null;
         $stmt = $this->db->prepare("
-            SELECT 1
-            FROM tb_temporadas t
-            WHERE t.id = :temporada_id
-              AND (
-                    (t.ambito_tipo = 'liga' AND t.liga_propietaria_id = :liga_propietaria_id)
-                    OR EXISTS (
-                        SELECT 1 FROM tb_liga_temporadas lt
-                        WHERE lt.temporada_id = t.id
-                          AND lt.liga_id = :liga_vinculada_id
-                          AND lt.estado = 'activo'
-                    )
-              )
+            SELECT lt.id
+            FROM tb_liga_temporadas lt
+            INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+            WHERE lt.temporada_id = :temporada_id
+              AND lt.liga_id = :liga_id
+              AND lt.estado = 'activo'
+              AND t.estado = 'activa'
             LIMIT 1
         ");
         $stmt->execute([
             ':temporada_id' => $temporadaId,
-            ':liga_propietaria_id' => $ligaId,
-            ':liga_vinculada_id' => $ligaId
+            ':liga_id' => $ligaId
         ]);
-        return (bool) $stmt->fetchColumn();
+        $id = $stmt->fetchColumn();
+        return $id ? (int) $id : null;
     }
 
     private function exigirTorneo(int $torneoId, bool $json = false): ?array
@@ -432,17 +411,27 @@ class TorneosController{
 
         $ligaId = (int) ($_POST['liga_id'] ?? 0);
         $temporadaId = (int) ($_POST['temporada_id'] ?? 0);
-        if ($temporadaId > 0 && !$this->temporadaPerteneceALiga($temporadaId, $ligaId)) {
+        $ligaTemporadaId = $this->obtenerLigaTemporadaActiva($temporadaId, $ligaId);
+        if (!$ligaTemporadaId) {
             http_response_code(422);
-            echo json_encode(['success' => false, 'message' => 'La temporada seleccionada no pertenece a la liga o no está vinculada activamente.']);
+            echo json_encode(['success' => false, 'message' => 'La liga no tiene autorización activa para la temporada seleccionada.']);
+            return;
+        }
+
+        $nombre = trim((string) ($_POST['nombre_torneo'] ?? ''));
+        $tipo = trim((string) ($_POST['tipo_torneo'] ?? ''));
+        if ($nombre === '' || $tipo === '') {
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => 'El nombre y tipo de torneo son obligatorios.']);
             return;
         }
 
         $data = [
-            'liga_id'      => $ligaId,
-            'temporada_id' => $temporadaId,
-            'nombre'       => $_POST['nombre_torneo'] ?? '',
-            'tipo'         => $_POST['tipo_torneo'] ?? '',
+            'liga_temporada_id' => $ligaTemporadaId,
+            'liga_competencia_id' => null,
+            'nombre' => $nombre,
+            'tipo' => $tipo,
+            'estado' => 'planeada'
         ];
 
         // 👉 SI NO EXISTE WIZARD ACTIVO
