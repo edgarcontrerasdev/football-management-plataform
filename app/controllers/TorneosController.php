@@ -231,12 +231,34 @@ class TorneosController{
         if ($ligaIds !== null) {
             $ligas = array_values(array_filter($ligas, fn($liga) => in_array((int) $liga['id'], $ligaIds, true)));
         }
-        $temporadaActiva = $this->temporadaModel->getActiva();
+        $temporadasLiga = [];
+        $idsPermitidos = array_values(array_unique(array_map('intval', $ligaIds ?? [])));
+        if ($idsPermitidos) {
+            $holders = [];
+            $params = [];
+            foreach ($idsPermitidos as $i => $id) {
+                $holders[] = ':liga_' . $i;
+                $params[':liga_' . $i] = $id;
+            }
+            $stmt = $this->db->prepare("
+                SELECT lt.liga_id, lt.temporada_id, t.temporada
+                FROM tb_liga_temporadas lt
+                INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+                WHERE lt.liga_id IN (" . implode(',', $holders) . ")
+                  AND lt.estado = 'activo'
+                  AND t.estado = 'activa'
+                ORDER BY t.fecha_inicio DESC
+            ");
+            $stmt->execute($params);
+            $temporadasLiga = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        }
+        $temporadaActiva = null;
         $torneos = $this->torneoModel->getAll($this->idsLigasAutorizadas());
 
        view('pages.torneos.create.php',[
             'ligas' => $ligas,
             'temporadaActiva' => $temporadaActiva,
+            'temporadasLiga' => $temporadasLiga,
             'torneos' => $torneos
        ]);
 
