@@ -99,6 +99,29 @@ class TorneosController{
         }
         return $torneo;
     }
+    /**
+     * Impide modificar torneos cuyo ciclo ya terminó o fue cancelado.
+     */
+    private function exigirTorneoEditable(int $torneoId, bool $json = false): ?array
+    {
+        $torneo = $this->exigirTorneo($torneoId, $json);
+        if (!$torneo) return null;
+
+        if (in_array(strtolower((string) ($torneo['estado'] ?? '')), ['finalizado', 'cancelado'], true)) {
+            http_response_code(409);
+            $mensaje = 'El torneo está finalizado o cancelado y su historial ya no puede modificarse.';
+            if ($json) {
+                echo json_encode(['success' => false, 'message' => $mensaje]);
+            } else {
+                flashError($mensaje);
+                redirectRoute('torneos');
+            }
+            return null;
+        }
+
+        return $torneo;
+    }
+
     private $torneoModel;
     private $ligaModel;
     private $temporadaModel;
@@ -300,8 +323,13 @@ class TorneosController{
             exit;
         }
 
-        if (!$this->exigirTorneo((int) $id, true)) return;
-        $resultado = $this->torneoModel->eliminar($id);
+        if (!$this->exigirTorneoEditable((int) $id, true)) return;
+        $resultado = $this->torneoModel->eliminar((int) $id);
+        if (!$resultado) {
+            http_response_code(409);
+            echo json_encode(['success' => false, 'msj' => 'El torneo ya no se puede cancelar o no existe.']);
+            return;
+        }
 
         echo json_encode([
             'success' => true,
@@ -388,7 +416,7 @@ class TorneosController{
             ]);
             return;
         }
-        $torneo = $this->exigirTorneo((int) $torneoId, true);
+        $torneo = $this->exigirTorneoEditable((int) $torneoId, true);
         if (!$torneo) return;
         $equipoIds = array_values(array_unique(array_filter(array_map('intval', (array) $equipos), fn($id) => $id > 0)));
         if ($equipoIds) {
@@ -473,7 +501,7 @@ class TorneosController{
         // 👉 SI NO EXISTE WIZARD ACTIVO
         if (empty($_SESSION['wizard_torneo']['torneo_id'])) {
 
-            $data['estado'] = 'PLANEADO';
+            $data['estado'] = 'planeada';
 
             $torneoId = $this->torneoModel->crear($data);
 
@@ -492,7 +520,7 @@ class TorneosController{
 
         // 👉 SI YA EXISTE, SOLO SE ACTUALIZA
         $torneoId = (int) $_SESSION['wizard_torneo']['torneo_id'];
-        if (!$this->exigirTorneo($torneoId, true)) return;
+        if (!$this->exigirTorneoEditable($torneoId, true)) return;
         $data['estado'] = 'PLANEADO';
 
         $this->torneoModel->actualizar($torneoId, $data);
@@ -517,7 +545,7 @@ class TorneosController{
         }
 
         $torneoId = $_SESSION['wizard_torneo']['torneo_id'];
-        if (!$this->exigirTorneo((int) $torneoId, true)) return;
+        if (!$this->exigirTorneoEditable((int) $torneoId, true)) return;
 
         $data = [
             'inscripcion'       => $_POST['inscripcion'] ?? 0,
@@ -547,7 +575,7 @@ class TorneosController{
         }
 
         $torneoId = $_SESSION['wizard_torneo']['torneo_id'];
-        if (!$this->exigirTorneo((int) $torneoId, true)) return;
+        if (!$this->exigirTorneoEditable((int) $torneoId, true)) return;
         $data = [
             'modalidad' => $_POST['modalidad'] ?? 'todos contra todos',
             'tiene_liguilla' => $_POST['tiene_liguilla'] ?? 0,
@@ -576,7 +604,7 @@ class TorneosController{
         }
 
         $torneoId = $_SESSION['wizard_torneo']['torneo_id'];
-        if (!$this->exigirTorneo((int) $torneoId, true)) return;
+        if (!$this->exigirTorneoEditable((int) $torneoId, true)) return;
 
         $data = [
             'tipo_bloques'     => $_POST['tipo_bloques'] ?? 'uno',
@@ -653,7 +681,7 @@ class TorneosController{
             return;
         }
 
-        $torneo = $this->exigirTorneo((int) $torneoId, true);
+        $torneo = $this->exigirTorneoEditable((int) $torneoId, true);
 
         if (!$torneo) {
             echo json_encode([
@@ -665,6 +693,18 @@ class TorneosController{
 
         try {
             $this->db->beginTransaction();
+
+            $bloqueoTorneo = $this->db->prepare("
+                SELECT estado FROM tb_torneos WHERE id = :id FOR UPDATE
+            ");
+            $bloqueoTorneo->execute([':id' => (int) $torneoId]);
+            $estadoTorneo = strtolower((string) $bloqueoTorneo->fetchColumn());
+            if ($estadoTorneo === '' || in_array($estadoTorneo, ['finalizado', 'cancelado'], true)) {
+                $this->db->rollBack();
+                http_response_code(409);
+                echo json_encode(['success' => false, 'msg' => 'El torneo ya no admite modificaciones.']);
+                return;
+            }
 
             $orden = $this->torneoModel->siguienteOrdenBloque($torneoId);
 
