@@ -371,6 +371,7 @@ class Router
             'cerrar',
             'finalizar',
             'resolverParticipacionLiga',
+            'resolverSolicitudParticipacion',
             'resolverSolicitudVinculacion',
             'finalizarRelacion',
             'vincularLiga',
