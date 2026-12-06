@@ -380,7 +380,7 @@ class TemporadasController{
         }
 
         //verificamos que no venga vacio el ID 
-        if (empty($_GET['id'])) {
+        if (empty($_POST['id'])) {
             flashError('No se recibio el ID de la temporada');
             redirectRoute('temporadas');        //rederigimos a temporadas->index
         }
@@ -500,6 +500,10 @@ class TemporadasController{
     }
 
     public function activar($id){
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            http_response_code(405);
+            exit('Método no permitido.');
+        }
         $temporada = $this->temporadaModel->getById($id);
         $this->exigirGestionTemporada($temporada);
         if(!$temporada){
@@ -625,6 +629,11 @@ class TemporadasController{
     }
 
     public function delete($id){
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            http_response_code(405);
+            exit('Método no permitido.');
+        }
+
         // verificamos autenticacion de usuario
         if(!Auth::check()){
             flashError('Acceso invalido. Sesion no iniciada.');
@@ -638,7 +647,7 @@ class TemporadasController{
         }
 
         //obtenemos el id de la temporada y la buscamos en la base de datos
-        $id = $_GET['id'];
+        $id = (int) $_POST['id'];
         $temporada = $this->temporadaModel->getById($id);
         $this->exigirGestionTemporada($temporada);
 
@@ -674,12 +683,12 @@ class TemporadasController{
             redirectRoute('temporadas');
         }
 
-        if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
-            flashError('Solicitud inválida.');
-            redirectRoute('temporadas');
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            http_response_code(405);
+            exit('Método no permitido.');
         }
 
-        $id = (int) ($_GET['id'] ?? 0);
+        $id = (int) ($_POST['id'] ?? 0);
 
         if ($id <= 0) {
             flashError('No se recibió el ID de la temporada.');
@@ -717,12 +726,12 @@ class TemporadasController{
             redirectRoute('temporadas');
         }
 
-        if($_SERVER['REQUEST_METHOD'] !== 'GET'){
-            flashError('Solicitud invalida.');
-            redirectRoute('temporadas');
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            http_response_code(405);
+            exit('Método no permitido.');
         }
 
-        $id = $_GET['id'];
+        $id = (int) ($_POST['id'] ?? 0);
         $temporada = $this->temporadaModel->getById($id);
         $this->exigirGestionTemporada($temporada);
 
