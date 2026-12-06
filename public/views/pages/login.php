@@ -1,4 +1,8 @@
-<?php session_start(); ?>
+<?php
+require_once __DIR__ . '/../../../app/core/Auth.php';
+Auth::start();
+$loginCsrfToken = Auth::csrfToken();
+?>
 
 <!DOCTYPE html>
 <html lang="es">
@@ -79,6 +83,7 @@
     <div class="login-sub">Sistema Integral de Gestión Deportiva</div>
 
     <form id="formLogin" class="login-form" action="index.php?page=auth&action=login" method="post">
+      <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars($loginCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
       <div class="mb-3">
         <label class="form-label">Usuario</label>
         <input id="usuario" name="usuario" class="form-control" autocomplete="username" />
@@ -173,7 +178,10 @@
   
       fetch(formLogin.action, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+              'Content-Type': 'application/json',
+              'X-CSRF-TOKEN': formData.get('_csrf_token')
+          },
           body: JSON.stringify(data)
       })
       .then(res => res.json())
