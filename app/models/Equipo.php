@@ -435,6 +435,8 @@ class Equipo{
                 WHERE le.id = :liga_equipo_id
                   AND le.equipo_id = :equipo_id
                   AND le.estado_participacion = 'pendiente'
+                  AND lt.estado = 'activo'
+                  AND t.estado = 'activa'
                 FOR UPDATE
             ");
             $consulta->execute([
