@@ -67,7 +67,7 @@ $temporadasVinculadas = $temporadasVinculadas ?? [];
                         </td>
                         <?php if ($puedeResolverTemporadas): ?>
                             <td>
-                                <?php if ($estadoVinculacion === 'pendiente'): ?>
+                                <?php if ($estadoVinculacion === 'pendiente' && !in_array($item['estado_temporada'], ['finalizada', 'cerrada'], true)): ?>
                                     <div class="d-flex flex-wrap gap-1">
                                         <form method="POST" action="index.php?page=ligas&action=resolverVinculacionTemporada">
                                             <input type="hidden" name="liga_id" value="<?= (int) $liga['id'] ?>">
