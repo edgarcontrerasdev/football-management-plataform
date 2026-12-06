@@ -556,6 +556,14 @@ class TorneosController{
             $data['estado'] = 'planeada';
 
             $torneoId = $this->torneoModel->crear($data);
+            if (!$torneoId) {
+                http_response_code(409);
+                echo json_encode([
+                    'success' => false,
+                    'message' => 'La temporada o la autorización de la liga dejó de estar activa. No se creó el torneo.'
+                ]);
+                return;
+            }
 
             $_SESSION['wizard_torneo'] = [
             'torneo_id' => $torneoId,
