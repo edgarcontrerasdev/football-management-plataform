@@ -322,7 +322,7 @@ class TorneosController{
             'activado' => ($torneo['estado'] === 'ACTIVO')
         ];
 
-        $equipos = $this->equipoModel->getByLiga($idLigaTorneo);
+        $equipos = $this->equipoModel->getByLiga($idLigaTorneo, (int) $torneo['temporada_id']);
         $equiposInscritos = $this->equipoModel->getByTorneo($id);
         $totalEquiposInscritos = $this->torneoModel->totalEquiposInscritos($id);
         //solos IDs de inscritos
@@ -362,7 +362,7 @@ class TorneosController{
         $equipoIds = array_values(array_unique(array_filter(array_map('intval', (array) $equipos), fn($id) => $id > 0)));
         if ($equipoIds) {
             $holders = [];
-            $params = [':liga_id' => (int) $torneo['liga_id']];
+            $params = [':liga_temporada_id' => (int) $torneo['liga_temporada_id']];
             foreach ($equipoIds as $i => $equipoId) {
                 $holders[] = ":equipo{$i}";
                 $params[":equipo{$i}"] = $equipoId;
@@ -370,9 +370,7 @@ class TorneosController{
             $stmt = $this->db->prepare("
                 SELECT COUNT(DISTINCT le.equipo_id)
                 FROM tb_liga_equipos le
-                INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
-                WHERE lt.liga_id = :liga_id
-                  AND lt.estado = 'activo'
+                WHERE le.liga_temporada_id = :liga_temporada_id
                   AND le.estado_participacion = 'activo'
                   AND le.equipo_id IN (" . implode(',', $holders) . ")
             ");
