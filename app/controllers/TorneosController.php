@@ -495,6 +495,26 @@ class TorneosController{
                 return;
             }
 
+            if ($equipoIds) {
+                // Revalida y bloquea las participaciones dentro de la misma
+                // transacción para que no se asignen equipos dados de baja concurrentemente.
+                $participaciones = $this->db->prepare("
+                    SELECT le.id
+                    FROM tb_liga_equipos le
+                    WHERE le.liga_temporada_id = :liga_temporada_id
+                      AND le.estado_participacion = 'activo'
+                      AND le.equipo_id IN (" . implode(',', $holders) . ")
+                    FOR UPDATE
+                ");
+                $participaciones->execute($params);
+                if (count($participaciones->fetchAll(PDO::FETCH_COLUMN)) !== count($equipoIds)) {
+                    $this->db->rollBack();
+                    http_response_code(409);
+                    echo json_encode(['success' => false, 'msj' => 'Uno o más equipos dejaron de tener participación activa.']);
+                    return;
+                }
+            }
+
             $this->torneoModel->limpiarEquipos($torneoId);
             foreach ($equipoIds as $equipoId) {
                 $this->torneoModel->asignarEquipo((int) $torneoId, $equipoId);
@@ -771,11 +791,22 @@ class TorneosController{
             $this->db->beginTransaction();
 
             $bloqueoTorneo = $this->db->prepare("
-                SELECT estado FROM tb_torneos WHERE id = :id FOR UPDATE
+                SELECT tor.estado,
+                       temp.estado AS estado_temporada,
+                       lt.estado AS estado_vinculacion
+                FROM tb_torneos tor
+                INNER JOIN tb_liga_temporadas lt ON lt.id = tor.liga_temporada_id
+                INNER JOIN tb_temporadas temp ON temp.id = lt.temporada_id
+                WHERE tor.id = :id
+                FOR UPDATE
             ");
             $bloqueoTorneo->execute([':id' => (int) $torneoId]);
-            $estadoTorneo = strtolower((string) $bloqueoTorneo->fetchColumn());
-            if ($estadoTorneo === '' || in_array($estadoTorneo, ['finalizado', 'cancelado'], true)) {
+            $vigenciaTorneo = $bloqueoTorneo->fetch(PDO::FETCH_ASSOC);
+            $estadoTorneo = strtolower((string) ($vigenciaTorneo['estado'] ?? ''));
+            if ($estadoTorneo === ''
+                || in_array($estadoTorneo, ['finalizado', 'cancelado'], true)
+                || ($vigenciaTorneo['estado_temporada'] ?? '') !== 'activa'
+                || ($vigenciaTorneo['estado_vinculacion'] ?? '') !== 'activo') {
                 $this->db->rollBack();
                 http_response_code(409);
                 echo json_encode(['success' => false, 'msg' => 'El torneo ya no admite modificaciones.']);
