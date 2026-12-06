@@ -66,18 +66,21 @@
             return originalFetch(resource, options);
         }
 
-        const headers = new Headers(options.headers || (resource instanceof Request ? resource.headers : undefined));
+        const headers = new Headers(resource instanceof Request ? resource.headers : undefined);
+        new Headers(options.headers || {}).forEach((value, name) => headers.set(name, value));
         headers.set('X-CSRF-TOKEN', token);
         headers.set('X-Requested-With', 'XMLHttpRequest');
 
-        let body = options.body;
-        if (body instanceof FormData) {
-            body.set('_csrf_token', token);
-        } else if (body instanceof URLSearchParams) {
-            body.set('_csrf_token', token);
+        const init = { ...options, method, headers };
+        if (options.body !== undefined) {
+            const body = options.body;
+            if (body instanceof FormData || body instanceof URLSearchParams) {
+                body.set('_csrf_token', token);
+            }
+            init.body = body;
         }
 
-        return originalFetch(resource, { ...options, method, headers, body });
+        return originalFetch(resource, init);
     };
 
     // Compatibilidad con peticiones jQuery AJAX existentes.
