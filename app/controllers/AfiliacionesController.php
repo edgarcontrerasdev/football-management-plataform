@@ -345,7 +345,8 @@ final class AfiliacionesController
                 $duplicada = $this->db->prepare("
                     SELECT id FROM tb_afiliaciones
                     WHERE afiliado_id = :afiliado AND liga_equipo_id = :participacion
-                      AND rol_id = :rol AND estado_afiliacion = 'activa'
+                      AND rol_id = :rol
+                      AND (estado_afiliacion = 'activa' OR estado_tramite = 'en_proceso')
                     LIMIT 1
                 ");
                 $duplicada->execute([':afiliado' => $solicitud['afiliado_id'], ':participacion' => $solicitud['liga_equipo_id'], ':rol' => $solicitud['rol_id']]);
@@ -356,7 +357,7 @@ final class AfiliacionesController
                     $crear = $this->db->prepare("
                         INSERT INTO tb_afiliaciones
                             (afiliado_id, liga_equipo_id, rol_id, estado_afiliacion, estado_tramite, fecha_inicio)
-                        VALUES (:afiliado, :participacion, :rol, 'activa', 'en_proceso', CURDATE())
+                        VALUES (:afiliado, :participacion, :rol, 'inactiva', 'en_proceso', CURDATE())
                     ");
                     $crear->execute([
                         ':afiliado' => $solicitud['afiliado_id'],
