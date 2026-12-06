@@ -146,11 +146,25 @@ class Router
 
             if (!Auth::validateCsrfToken(is_string($csrfToken) ? $csrfToken : null)) {
                 http_response_code(403);
-                header('Content-Type: application/json; charset=utf-8');
-                echo json_encode([
-                    'success' => false,
-                    'message' => 'La sesión de seguridad expiró o la solicitud no es válida. Actualiza la página e inténtalo nuevamente.'
-                ], JSON_UNESCAPED_UNICODE);
+                $message = 'La sesión de seguridad expiró o la solicitud no es válida. Actualiza la página e inténtalo nuevamente.';
+                $expectsJson = (
+                    stripos($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json') !== false
+                    || strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest'
+                );
+
+                if ($expectsJson) {
+                    header('Content-Type: application/json; charset=utf-8');
+                    echo json_encode([
+                        'success' => false,
+                        'message' => $message
+                    ], JSON_UNESCAPED_UNICODE);
+                } else {
+                    header('Content-Type: text/html; charset=utf-8');
+                    echo '<!doctype html><html lang="es"><meta charset="utf-8"><title>Solicitud no válida</title>';
+                    echo '<body style="font-family:Arial,sans-serif;max-width:640px;margin:10vh auto;padding:24px">';
+                    echo '<h1>Sesión expirada</h1><p>' . htmlspecialchars($message, ENT_QUOTES, 'UTF-8') . '</p>';
+                    echo '<p><a href="javascript:location.reload()">Volver a cargar la página</a></p></body></html>';
+                }
                 exit;
             }
         }
