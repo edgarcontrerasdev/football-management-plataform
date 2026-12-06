@@ -1001,9 +1001,11 @@
                             (liga_temporada_id, equipo_id, estado_participacion, fecha_solicitud, usuario_solicitante_id)
                         SELECT lt.id, :equipo_id, 'pendiente', NOW(), :usuario_id
                         FROM tb_liga_temporadas lt
+                        INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
                         WHERE lt.liga_id = :liga_id
                           AND lt.temporada_id = :temporada_id
                           AND lt.estado = 'activo'
+                          AND t.estado = 'activa'
                         LIMIT 1
                     ");
                     $stmtInscripcion->execute([
