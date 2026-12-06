@@ -241,14 +241,14 @@ class Torneo{
     }
 
     public function actualizarStep3($id, $data){
-        $sql='UPDATE tb_torneos SET
+        $sql = "UPDATE tb_torneos SET
             modalidad = :modalidad,
             tiene_liguilla = :tiene_liguilla,
             segunda_vuelta_puntos = :segunda_vuelta_puntos,
             permite_inconcluso = :permite_inconcluso,
             updated_at = NOW()
         WHERE id = :id
-          AND LOWER(estado) NOT IN ('finalizado', 'cancelado')';
+          AND LOWER(estado) NOT IN ('finalizado', 'cancelado')";
         $stm = $this->pdo->prepare($sql);
         $data['id'] = $id;
 
