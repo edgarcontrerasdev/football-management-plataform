@@ -33,9 +33,14 @@ return [
             'icon'      => 'ban'
         ],
         'borrador'      =>[
-            'label'     => 'Planeada',
+            'label'     => 'Borrador',
             'color'     => 'secondary',
             'icon'      => 'pause'
+        ],
+        'planeada'      =>[
+            'label'     => 'Planeada',
+            'color'     => 'secondary',
+            'icon'      => 'calendar'
         ],
         'finalizada'    =>[
             'label'     => 'Finalizada',
