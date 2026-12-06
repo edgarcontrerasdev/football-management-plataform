@@ -330,6 +330,7 @@ class TorneosController{
             return;
         }
         $idLigaTorneo = (int) $torneo['liga_id'];
+        $puedeGestionar = $this->puedeGestionarLiga($idLigaTorneo);
 
          /**
          * CALCULAR PROGRESO DEL TORNEO
