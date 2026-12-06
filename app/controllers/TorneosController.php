@@ -464,11 +464,19 @@ class TorneosController{
             $this->db->beginTransaction();
 
             $bloqueoTorneo = $this->db->prepare("
-                SELECT estado FROM tb_torneos WHERE id = :id FOR UPDATE
+                SELECT tor.estado, t.estado AS estado_temporada, lt.estado AS estado_vinculacion
+                FROM tb_torneos tor
+                INNER JOIN tb_liga_temporadas lt ON lt.id = tor.liga_temporada_id
+                INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+                WHERE tor.id = :id
+                FOR UPDATE
             ");
             $bloqueoTorneo->execute([':id' => (int) $torneoId]);
-            $estadoTorneo = strtolower((string) $bloqueoTorneo->fetchColumn());
-            if ($estadoTorneo === '' || in_array($estadoTorneo, ['finalizado', 'cancelado'], true)) {
+            $estadoTorneo = $bloqueoTorneo->fetch(PDO::FETCH_ASSOC);
+            if (!$estadoTorneo
+                || in_array(strtolower((string) $estadoTorneo['estado']), ['finalizado', 'cancelado'], true)
+                || $estadoTorneo['estado_temporada'] !== 'activa'
+                || $estadoTorneo['estado_vinculacion'] !== 'activo') {
                 $this->db->rollBack();
                 http_response_code(409);
                 echo json_encode(['success' => false, 'msj' => 'El torneo ya no admite modificaciones.']);
