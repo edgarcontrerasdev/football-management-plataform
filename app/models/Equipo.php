@@ -45,17 +45,22 @@ class Equipo{
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    public function getByLiga($ligaId){
+    public function getByLiga($ligaId, ?int $temporadaId = null){
         $sql = "SELECT DISTINCT e.id, e.nombre
                 FROM tb_equipos e
                 INNER JOIN tb_liga_equipos le ON le.equipo_id = e.id
                 INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
                 WHERE lt.liga_id = :ligaId
                   AND lt.estado = 'activo'
-                  AND le.estado_participacion = 'activo'
-                ORDER BY e.nombre";
+                  AND le.estado_participacion = 'activo'";
+        $params = [':ligaId' => (int) $ligaId];
+        if ($temporadaId !== null) {
+            $sql .= " AND lt.temporada_id = :temporadaId";
+            $params[':temporadaId'] = $temporadaId;
+        }
+        $sql .= " ORDER BY e.nombre";
         $stm = $this->pdo->prepare($sql);
-        $stm->execute([':ligaId' => (int) $ligaId]);
+        $stm->execute($params);
         return $stm->fetchAll(PDO::FETCH_ASSOC);
     }
 
