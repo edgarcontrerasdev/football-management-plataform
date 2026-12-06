@@ -26,3 +26,23 @@ ALTER TABLE tb_torneo_bloques
 
 ALTER TABLE tb_bloques_competencia
     ADD INDEX IF NOT EXISTS idx_bloques_liga_temporada (liga_id, temporada_id);
+
+-- Recupera el contexto de bloques existentes solo cuando todas sus asociaciones
+-- históricas apuntan a una misma liga y temporada. Los bloques compartidos entre
+-- contextos distintos permanecen sin asignación para no inventar su propietario.
+UPDATE tb_bloques_competencia bc
+INNER JOIN (
+    SELECT
+        tb.bloque_id,
+        MIN(lt.liga_id) AS liga_id,
+        MIN(lt.temporada_id) AS temporada_id
+    FROM tb_torneo_bloques tb
+    INNER JOIN tb_torneos t ON t.id = tb.torneo_id
+    INNER JOIN tb_liga_temporadas lt ON lt.id = t.liga_temporada_id
+    GROUP BY tb.bloque_id
+    HAVING COUNT(DISTINCT CONCAT(lt.liga_id, ':', lt.temporada_id)) = 1
+) contexto ON contexto.bloque_id = bc.id
+SET bc.liga_id = contexto.liga_id,
+    bc.temporada_id = contexto.temporada_id
+WHERE bc.liga_id IS NULL
+  AND bc.temporada_id IS NULL;
