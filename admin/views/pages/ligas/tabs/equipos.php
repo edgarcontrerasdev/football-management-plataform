@@ -30,7 +30,7 @@ $estadosDocumentacion = [
     </span>
 </div>
 
-<?php if (!empty($temporadaActual) && ($ligaTemporada['estado'] ?? '') === 'activo'): ?>
+<?php if (in_array(Auth::role(), ['LIGA', 'ORGANISMO'], true) && !empty($temporadaActual) && ($ligaTemporada['estado'] ?? '') === 'activo'): ?>
     <form method="POST" action="index.php?page=ligas&action=inscribirEquipo" class="card card-body border mb-4">
         <input type="hidden" name="liga_id" value="<?= (int) $liga['id'] ?>">
         <input type="hidden" name="temporada_id" value="<?= (int) $temporadaActual['id'] ?>">
@@ -57,7 +57,11 @@ $estadosDocumentacion = [
                     <button type="submit" class="btn btn-primary w-100">Inscribir</button>
                 </div>
             </div>
-            <small class="text-muted d-block mt-2">La inscripción se registra como pendiente de revisión.</small>
+            <small class="text-muted d-block mt-2">
+                <?= Auth::role() === 'LIGA'
+                    ? 'La liga propietaria registra directamente la participación del equipo.'
+                    : 'La solicitud quedará pendiente hasta que el equipo titular otorgue su consentimiento.' ?>
+            </small>
         <?php else: ?>
             <p class="text-muted mb-0">No hay equipos disponibles para inscribir. Todos los equipos registrados ya participan o todavía no existen equipos en el catálogo.</p>
         <?php endif; ?>
@@ -120,20 +124,7 @@ $estadosDocumentacion = [
                         <td><span class="badge bg-<?= $documentacionClase ?>"><?= htmlspecialchars($documentacionTexto, ENT_QUOTES, 'UTF-8') ?></span></td>
                         <td>
                             <?php if ($estadoParticipacion === 'pendiente' && ($ligaTemporada['estado'] ?? '') === 'activo'): ?>
-                                <div class="d-flex flex-wrap gap-1">
-                                    <form method="POST" action="index.php?page=ligas&action=resolverInscripcionEquipo">
-                                        <input type="hidden" name="liga_id" value="<?= (int) $liga['id'] ?>">
-                                        <input type="hidden" name="liga_equipo_id" value="<?= (int) $equipo['liga_equipo_id'] ?>">
-                                        <input type="hidden" name="decision" value="aprobar">
-                                        <button type="submit" class="btn btn-sm btn-success">Aprobar</button>
-                                    </form>
-                                    <form method="POST" action="index.php?page=ligas&action=resolverInscripcionEquipo">
-                                        <input type="hidden" name="liga_id" value="<?= (int) $liga['id'] ?>">
-                                        <input type="hidden" name="liga_equipo_id" value="<?= (int) $equipo['liga_equipo_id'] ?>">
-                                        <input type="hidden" name="decision" value="rechazar">
-                                        <button type="submit" class="btn btn-sm btn-outline-danger">Rechazar</button>
-                                    </form>
-                                </div>
+                                <span class="text-warning small">Pendiente del consentimiento del equipo titular</span>
                             <?php elseif ($estadoParticipacion === 'pendiente'): ?>
                                 <span class="text-muted small">Pendiente de autorización de temporada</span>
                             <?php elseif (in_array($estadoParticipacion, ['activo', 'suspendido'], true) && ($ligaTemporada['estado'] ?? '') === 'activo'): ?>
