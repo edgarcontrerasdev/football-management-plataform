@@ -2,8 +2,10 @@
 $txt = '-';
 switch ($torneo['estado']) {
     case 'activo': $badge = 'success'; $txt = 'ACTIVO'; break;
+    case 'planeada':
     case 'planeado': $badge = 'secondary'; $txt = 'PLANEADO'; break;
     case 'finalizado': $badge = 'secondary'; $txt = 'FINALIZADO'; break;
+    case 'cancelado': $badge = 'danger'; $txt = 'CANCELADO'; break;
     default: $badge = 'light'; break;
 }
 ?>
