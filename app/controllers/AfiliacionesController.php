@@ -462,6 +462,7 @@ final class AfiliacionesController
                       AND le.estado_participacion = 'activo'
                       AND lt.estado = 'activo' AND t.estado = 'activa'
                     LIMIT 1
+                    FOR UPDATE
                 ");
                 $vigencia->execute([':participacion' => $solicitud['liga_equipo_id'], ':equipo' => $solicitud['equipo_id']]);
                 if (!$vigencia->fetchColumn()) {
