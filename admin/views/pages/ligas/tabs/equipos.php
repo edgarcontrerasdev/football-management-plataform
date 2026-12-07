@@ -72,6 +72,8 @@ $estadosDocumentacion = [
             La solicitud de participación de esta liga está pendiente de autorización del organismo. Podrás inscribir equipos cuando sea aprobada.
         <?php elseif (($ligaTemporada['estado'] ?? '') === 'rechazado'): ?>
             La participación de esta liga en la temporada fue rechazada por el organismo. No es posible inscribir equipos.
+        <?php elseif (($ligaTemporada['estado'] ?? '') === 'revocado'): ?>
+            La autorización de esta liga fue retirada. Los registros de equipos se conservan como historial y no admiten nuevas operaciones.
         <?php else: ?>
             La temporada actual todavía no está vinculada a esta liga. Primero registra la solicitud en la pestaña Temporada.
         <?php endif; ?>
