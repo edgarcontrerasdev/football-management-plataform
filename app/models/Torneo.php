@@ -9,29 +9,54 @@ class Torneo{
     }
 
     /**
-     * Confirma que el torneo siga editable cuando un UPDATE no reporta filas
-     * modificadas porque los valores enviados ya eran idénticos.
+     * Serializa las escrituras con la finalización o revocación de la temporada.
+     * La fila del torneo, su vínculo de liga y la temporada quedan bloqueados
+     * hasta que termina la actualización.
      */
-    private function torneoSigueEditable(int $id): bool
+    private function ejecutarActualizacionEditable(int $id, string $sql, array $params): bool
     {
-        $stmt = $this->pdo->prepare("
-            SELECT 1
-            FROM tb_torneos tor
-            INNER JOIN tb_liga_temporadas lt ON lt.id = tor.liga_temporada_id
-            INNER JOIN tb_temporadas temp ON temp.id = lt.temporada_id
-            WHERE tor.id = :id
-              AND LOWER(tor.estado) NOT IN ('finalizado', 'cancelado')
-              AND lt.estado = 'activo'
-              AND temp.estado = 'activa'
-            LIMIT 1
-        ");
-        $stmt->execute([':id' => $id]);
-        return (bool) $stmt->fetchColumn();
-    }
+        $iniciarTransaccion = !$this->pdo->inTransaction();
+        if ($iniciarTransaccion) {
+            $this->pdo->beginTransaction();
+        }
 
-    private function confirmarActualizacion(PDOStatement $stmt, int $id): bool
-    {
-        return $stmt->rowCount() === 1 || $this->torneoSigueEditable($id);
+        try {
+            $bloqueo = $this->pdo->prepare("
+                SELECT tor.estado, lt.estado AS estado_vinculacion,
+                       temp.estado AS estado_temporada
+                FROM tb_torneos tor
+                INNER JOIN tb_liga_temporadas lt ON lt.id = tor.liga_temporada_id
+                INNER JOIN tb_temporadas temp ON temp.id = lt.temporada_id
+                WHERE tor.id = :id
+                FOR UPDATE
+            ");
+            $bloqueo->execute([':id' => $id]);
+            $vigencia = $bloqueo->fetch(PDO::FETCH_ASSOC);
+
+            if (
+                !$vigencia
+                || in_array(strtolower((string) $vigencia['estado']), ['finalizado', 'cancelado'], true)
+                || ($vigencia['estado_vinculacion'] ?? '') !== 'activo'
+                || ($vigencia['estado_temporada'] ?? '') !== 'activa'
+            ) {
+                if ($iniciarTransaccion) $this->pdo->rollBack();
+                return false;
+            }
+
+            $params[':id'] = $id;
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($params);
+
+            if ($iniciarTransaccion) $this->pdo->commit();
+            // Cero filas modificadas también es válido si los datos enviados
+            // ya eran idénticos: la vigencia quedó comprobada bajo bloqueo.
+            return true;
+        } catch (Throwable $e) {
+            if ($iniciarTransaccion && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     public function getAll(?array $ligaIds = null){
@@ -242,9 +267,7 @@ class Torneo{
                         AND lt.estado = 'activo'
                         AND temp.estado = 'activa'
                   )";
-        $stm = $this->pdo->prepare($sql);
-        $stm->execute([':id' => $id]);
-        return $stm->rowCount() === 1;
+        return $this->ejecutarActualizacionEditable((int) $id, $sql, []);
     }
 
     public function actualizar($id, $data)
@@ -263,13 +286,10 @@ class Torneo{
                         AND lt.estado = 'activo'
                         AND temp.estado = 'activa'
                   )";
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute([
+        return $this->ejecutarActualizacionEditable((int) $id, $sql, [
             ':nombre' => $data['nombre'],
-            ':tipo' => $data['tipo'],
-            ':id' => $id
+            ':tipo' => $data['tipo']
         ]);
-        return $this->confirmarActualizacion($stmt, (int) $id);
     }
 
     public function actualizarStep2($id, $data)
@@ -292,10 +312,7 @@ class Torneo{
                         AND temp.estado = 'activa'
                   )";
 
-        $stmt = $this->pdo->prepare($sql);
-        $data['id'] = $id;
-        $stmt->execute($data);
-        return $this->confirmarActualizacion($stmt, (int) $id);
+        return $this->ejecutarActualizacionEditable((int) $id, $sql, $data);
     }
 
     public function actualizarStep3($id, $data){
@@ -315,10 +332,7 @@ class Torneo{
                 AND lt.estado = 'activo'
                 AND temp.estado = 'activa'
           )";
-        $stm = $this->pdo->prepare($sql);
-        $data['id'] = $id;
-        $stm->execute($data);
-        return $this->confirmarActualizacion($stm, (int) $id);
+        return $this->ejecutarActualizacionEditable((int) $id, $sql, $data);
     }
 
     public function actualizarStep4($id, $data)
@@ -338,10 +352,7 @@ class Torneo{
                         AND temp.estado = 'activa'
                   )";
 
-        $stmt = $this->pdo->prepare($sql);
-        $data['id'] = $id;
-        $stmt->execute($data);
-        return $this->confirmarActualizacion($stmt, (int) $id);
+        return $this->ejecutarActualizacionEditable((int) $id, $sql, $data);
     }
 
     public function getBloquesDisponibles($ligaId, $temporadaId)
