@@ -1,83 +1,32 @@
+<?php
+$equipoNombre = htmlspecialchars((string) ($equipo['nombre'] ?? 'Equipo'), ENT_QUOTES, 'UTF-8');
+$equipoSiglas = trim((string) ($equipo['siglas'] ?? ''));
+$escudoNombre = !empty($equipo['escudo']) ? basename((string) $equipo['escudo']) : 'default.png';
+$escudoRuta = ASSETS . '/img/equipos/' . rawurlencode($escudoNombre);
+?>
 <div class="equipos-dashboard-page">
-
-<!-- ENCABEZADO -->
-<div class="shadow-sm border-0 mb-3">
-
-    <div class="">
-        <div class="row align-items-center">
-
-            <!-- ESCUDO -->
-            <div class="col-md-2 text-center">
-                <img src="/afec/public/assets/img/equipos/default.png" 
-                class="img-fluid rounded shadow-sm equipo-escudo-dashboard">
-            </div>
-
-            <!-- DATOS DEL EQUIPO -->
-            <div class="col-md-6">
-                <h4 class="fw-bold mb-1"> <?= $equipo['nombre'] ?> </h4> 
-                <span class="badge bg-success"> Activo </span>
-                <div class="text-muted small">
-                    <div>
-                        <i class="bi bi-geo-alt"></i> Calle sin nombre       
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+            <div class="d-flex flex-wrap align-items-center gap-4">
+                <div class="d-flex align-items-center justify-content-center rounded-3 border bg-white p-3" style="width:112px;height:112px">
+                    <img src="<?= htmlspecialchars($escudoRuta, ENT_QUOTES, 'UTF-8') ?>"
+                         alt="Escudo de <?= $equipoNombre ?>"
+                         class="img-fluid" style="max-width:100%;max-height:100%;object-fit:contain">
+                </div>
+                <div class="flex-grow-1">
+                    <div class="text-muted small mb-1">Panel del equipo</div>
+                    <h3 class="fw-bold mb-1"><?= $equipoNombre ?></h3>
+                    <div class="text-muted">
+                        <?= $equipoSiglas !== '' ? htmlspecialchars($equipoSiglas, ENT_QUOTES, 'UTF-8') : 'Sin siglas registradas' ?>
                     </div>
-                    <div>
-                        <i class="bi bi-envelope"></i> equipo@gmail.com
-                    </div>
-                    <div>
-                        <i class="bi bi-telephone"></i> 3121301033
-                    </div>
-                    <div>
-                        <i class="bi bi-instagram"></i> @sanrafael
+                    <div class="small text-muted mt-2">
+                        <i class="bi bi-calendar3 me-1"></i>
+                        Registro permanente del equipo
                     </div>
                 </div>
             </div>
-
-            <!-- ESTADO DEL EQUIPO -->
-            <div class="col-md-4 text-end">
-                    <small class="text-muted"> Liga: Liga de prueba </small>
-            </div>
-
-
         </div>
     </div>
-
-</div>
-
-<div class="row g-3 mb-5 ">
-
-    <div class="col-md-3">
-        <div class="kpi-card kpi-card--dashboard success">
-            <span class="kpi-title">Total</span>
-            <h3 class="kpi-value"><?= $metricas['total'] ?? 0 ?></h3>
-            <i class="kpi-icon fas fa-trophy"></i>
-        </div>
-    </div>
-
-    <div class="col-md-3">
-        <div class="kpi-card kpi-card--dashboard success">
-            <span class="kpi-title">Activos</span>
-            <h3 class="kpi-value"><?= $metricas['activos'] ?? 0 ?></h3>
-            <i class="kpi-icon fas fa-play-circle"></i>
-        </div>
-    </div>
-
-    <div class="col-md-3">
-        <div class="kpi-card kpi-card--dashboard warning">
-            <span class="kpi-title">Planeados</span>
-            <h3 class="kpi-value"><?= $metricas['planeados'] ?? 0 ?></h3>
-            <i class="kpi-icon fas fa-clock"></i>
-        </div>
-    </div>
-
-    <div class="col-md-3">
-        <div class="kpi-card kpi-card--dashboard danger">
-            <span class="kpi-title">Finalizados</span>
-            <h3 class="kpi-value"><?= $metricas['finalizados'] ?? 0 ?></h3>
-            <i class="kpi-icon fas fa-flag-checkered"></i>
-        </div>
-    </div>
-    
-</div>
 
 <!-- TABS -->
 <div class="card shadow-sm border-0">
@@ -163,152 +112,10 @@
         </div>
 
 </div>
-<div class="row g-2 mb-3">
-
-<div class="col">
-<div class="kpi-mini success text-center">
-<h5><?= $kpis['aprobados'] ?></h5>
-<small>Aprobados</small>
-</div>
-</div>
-
-<div class="col">
-<div class="kpi-mini warning text-center">
-<h5><?= $kpis['pendientes'] ?></h5>
-<small>Pendientes</small>
-</div>
-</div>
-
-<div class="col">
-<div class="kpi-mini danger text-center">
-<h5><?= $kpis['rechazados'] ?></h5>
-<small>Rechazados</small>
-</div>
-</div>
-
-<div class="col">
-<div class="kpi-mini info text-center">
-<h5><?= $kpis['proceso'] ?></h5>
-<small>En proceso</small>
-</div>
-</div>
-
-</div>
-
-<div class="card border-0 shadow-sm">
-<div class="card-body p-0">
-
-<table class="table table-hover align-middle mb-0">
-
-<thead class="table-light">
-<tr>
-<th>Jugador</th>
-<th>Tipo</th>
-<th>Seguro</th>
-<th>Estado</th>
-<th>Fecha</th>
-<th class="text-end">Acciones</th>
-</tr>
-</thead>
-
-<tbody>
-
-<?php foreach($afiliaciones as $a): ?>
-
-<tr>
-
-<td>
-<div class="d-flex align-items-center">
-
-<img src="/uploads/fotos/<?= $a['foto'] ?>"
-     class="rounded-circle me-2"
-     width="40" height="40">
-
-<div>
-<strong><?= $a['nombre'] ?></strong><br>
-<small class="text-muted"><?= $a['curp'] ?></small>
-</div>
-
-</div>
-</td>
-
-<td><?= $a['tipo'] ?></td>
-
-<td><?= $a['seguro'] ?></td>
-
-<td>
-<?= estadoBadge($a['estado']) ?>
-</td>
-
-<td>
-<small class="text-muted">
-<?= date('d/m/Y', strtotime($a['created_at'])) ?>
-</small>
-</td>
-
-<td class="text-end">
-
-<button class="btn btn-sm btn-outline-primary">
-<i class="fas fa-eye"></i>
-</button>
-
-<button class="btn btn-sm btn-outline-warning">
-<i class="fas fa-pencil"></i>
-</button>
-
-<?php if($a['estado'] == 'rechazada'): ?>
-<button class="btn btn-sm btn-outline-danger">
-<i class="fas fa-exclamation-circle"></i>
-</button>
-<?php endif; ?>
-
-</td>
-
-</tr>
-
-<?php endforeach; ?>
-
-</tbody>
-
-</table>
-
-</div>
-</div>
-
-<td>
-<div class="progress equipo-progress-dashboard">
-<div class="progress-bar bg-success equipo-progress-dashboard-bar"></div>
-</div>
-<small class="text-muted">En proceso</small>
-</td>
 
 <?php startSection('scripts') ?>
 <script src="<?= BASE_URL ?>/public/assets/js/admin/equipos/equipo-dashboard.js"></script>
 <?php endSection('scripts') ?>
 
-<?php
-function estadoBadge($estado)
-{
-    switch($estado)
-    {
-        case 'pendiente':
-            return '<span class="badge bg-warning text-dark">Pendiente</span>';
 
-        case 'en_proceso':
-            return '<span class="badge bg-info">En proceso</span>';
-
-        case 'aprobada':
-            return '<span class="badge bg-success">Aprobada</span>';
-
-        case 'rechazada':
-            return '<span class="badge bg-danger">Rechazada</span>';
-
-        case 'impresa':
-            return '<span class="badge bg-primary">Impresa</span>';
-
-        case 'entregada':
-            return '<span class="badge bg-dark">Entregada</span>';
-    }
-}
-?>
 </div>
