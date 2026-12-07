@@ -152,21 +152,55 @@ class Torneo{
 
     public function crear($data)
     {
-        $sql = "INSERT INTO tb_torneos
-                    (liga_temporada_id, liga_competencia_id, nombre, tipo, estado, created_at)
-                SELECT :liga_temporada_id, :liga_competencia_id, :nombre, :tipo, :estado, NOW()
+        $iniciarTransaccion = !$this->pdo->inTransaction();
+        if ($iniciarTransaccion) {
+            $this->pdo->beginTransaction();
+        }
+
+        try {
+            $vigencia = $this->pdo->prepare("
+                SELECT lt.id
                 FROM tb_liga_temporadas lt
                 INNER JOIN tb_temporadas temp ON temp.id = lt.temporada_id
-                WHERE lt.id = :liga_temporada_filter
+                WHERE lt.id = :liga_temporada_id
                   AND lt.estado = 'activo'
                   AND temp.estado = 'activa'
-                LIMIT 1";
+                FOR UPDATE
+            ");
+            $vigencia->execute([':liga_temporada_id' => (int) $data['liga_temporada_id']]);
+            if (!$vigencia->fetchColumn()) {
+                if ($iniciarTransaccion) $this->pdo->rollBack();
+                return false;
+            }
 
-        $stmt = $this->pdo->prepare($sql);
-        $data['liga_temporada_filter'] = (int) $data['liga_temporada_id'];
-        $stmt->execute($data);
+            $sql = "INSERT INTO tb_torneos
+                        (liga_temporada_id, liga_competencia_id, nombre, tipo, estado, created_at)
+                    SELECT :liga_temporada_id, :liga_competencia_id, :nombre, :tipo, :estado, NOW()
+                    FROM tb_liga_temporadas lt
+                    INNER JOIN tb_temporadas temp ON temp.id = lt.temporada_id
+                    WHERE lt.id = :liga_temporada_filter
+                      AND lt.estado = 'activo'
+                      AND temp.estado = 'activa'
+                    LIMIT 1";
 
-        return $stmt->rowCount() === 1 ? (int) $this->pdo->lastInsertId() : false;
+            $stmt = $this->pdo->prepare($sql);
+            $data['liga_temporada_filter'] = (int) $data['liga_temporada_id'];
+            $stmt->execute($data);
+
+            if ($stmt->rowCount() !== 1) {
+                if ($iniciarTransaccion) $this->pdo->rollBack();
+                return false;
+            }
+
+            $torneoId = (int) $this->pdo->lastInsertId();
+            if ($iniciarTransaccion) $this->pdo->commit();
+            return $torneoId;
+        } catch (Throwable $e) {
+            if ($iniciarTransaccion && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     public function contar($filtros = []){
