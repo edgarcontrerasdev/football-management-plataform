@@ -23,9 +23,11 @@ $estadoClase = $estadoClase ?? match ($estado) {
             <p class="admin-page-description mb-0">Información general y administración de la liga.</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            <a href="index.php?page=ligas&action=editar&id=<?= (int) ($liga['id'] ?? 0) ?>" class="btn btn-primary">
-                <i class="bi bi-pencil-square me-1"></i>Editar liga
-            </a>
+            <?php if (!empty($puedeEditarLiga)): ?>
+                <a href="index.php?page=ligas&action=editar&id=<?= (int) ($liga['id'] ?? 0) ?>" class="btn btn-primary">
+                    <i class="bi bi-pencil-square me-1"></i>Editar liga
+                </a>
+            <?php endif; ?>
             <a href="index.php?page=ligas" class="btn btn-outline-secondary">
                 <i class="bi bi-arrow-left me-1"></i>Regresar al listado
             </a>
