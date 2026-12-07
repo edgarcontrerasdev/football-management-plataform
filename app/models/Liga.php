@@ -758,6 +758,34 @@ class Liga
     }
 
     /**
+     * Resumen real de equipos y personas afiliadas en una temporada concreta.
+     */
+    public function resumenTemporada(int $ligaId, int $temporadaId): array
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT
+                COUNT(DISTINCT CASE WHEN le.estado_participacion = 'activo' THEN le.id END) AS equipos_activos,
+                COUNT(DISTINCT CASE WHEN le.estado_participacion = 'pendiente' THEN le.id END) AS pendientes,
+                COUNT(DISTINCT CASE WHEN le.estado_participacion = 'rechazado' THEN le.id END) AS rechazados,
+                COUNT(DISTINCT CASE WHEN af.estado_afiliacion = 'activa' THEN af.afiliado_id END) AS personas_afiliadas
+            FROM tb_liga_temporadas lt
+            LEFT JOIN tb_liga_equipos le ON le.liga_temporada_id = lt.id
+            LEFT JOIN tb_afiliaciones af ON af.liga_equipo_id = le.id
+            WHERE lt.liga_id = :liga_id
+              AND lt.temporada_id = :temporada_id
+        ");
+        $stmt->execute([':liga_id' => $ligaId, ':temporada_id' => $temporadaId]);
+        $resumen = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+
+        return [
+            'equipos_activos' => (int) ($resumen['equipos_activos'] ?? 0),
+            'personas_afiliadas' => (int) ($resumen['personas_afiliadas'] ?? 0),
+            'pendientes' => (int) ($resumen['pendientes'] ?? 0),
+            'rechazados' => (int) ($resumen['rechazados'] ?? 0)
+        ];
+    }
+
+    /**
      * Lista los equipos participantes de una liga en una temporada.
      */
     public function listarEquiposPorTemporada(int $ligaId, int $temporadaId): array
