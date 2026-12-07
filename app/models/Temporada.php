@@ -441,7 +441,7 @@ class Temporada
             $finalizar = $this->pdo->prepare("
                 UPDATE tb_temporadas
                 SET estado = 'finalizada', es_actual = 0
-                WHERE {$where} AND es_actual = 1 AND id <> :id_actual
+                WHERE {$where} AND estado = 'activa' AND id <> :id_actual
             ");
             $finalizar->execute([
                 ':propietario' => $propietarioId,
