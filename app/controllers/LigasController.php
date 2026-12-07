@@ -643,7 +643,7 @@ class LigasController
             ? $this->ligaModel->listarEquiposDisponibles(
                 $id,
                 (int) $temporadaActual['id'],
-                $organismoGestor !== null
+                $rolActual === 'ORGANISMO' && $organismoGestor !== null
             )
             : [];
         $equiposLiga = [];
