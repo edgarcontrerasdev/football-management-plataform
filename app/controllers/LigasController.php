@@ -691,6 +691,7 @@ class LigasController
             'pages.ligas.detalle.php',
             [
                 'liga' => $liga,
+                'puedeEditarLiga' => in_array($rolActual, ['ADMIN', 'ORGANISMO', 'LIGA'], true),
                 'kpis' => $kpis,
                 'organismosDisponibles' => $this->ligaModel->listarOrganismosDisponibles($id),
                 'solicitudesOrganismo' => $this->ligaModel->listarSolicitudesOrganismo($id),
