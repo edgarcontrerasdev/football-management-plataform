@@ -646,47 +646,46 @@ class LigasController
                 $organismoGestor !== null
             )
             : [];
-        $totalEquipos = 0;
         $equiposLiga = [];
+        $kpis = [];
 
         if ($temporadaActual) {
-            $totalEquipos = $this->equipoModel->contarPorLiga(
+            $resumen = $this->ligaModel->resumenTemporada(
                 $id,
                 (int) $temporadaActual['id']
             );
-
             $equiposLiga = $this->ligaModel->listarEquiposPorTemporada(
                 $id,
                 (int) $temporadaActual['id']
             );
-        }
 
-        $kpis = [
-            [
-                'title' => 'Equipos registrados',
-                'value' => $totalEquipos,
-                'icon'  => 'fas fa-users',
-                'class' => 'info'
-            ],
-            [
-                'title' => 'Jugadores registrados',
-                'value' => 0,
-                'icon'  => 'fas fa-user',
-                'class' => 'success'
-            ],
-            [
-                'title' => 'Pendientes',
-                'value' => 0,
-                'icon'  => 'fas fa-clock',
-                'class' => 'warning'
-            ],
-            [
-                'title' => 'Rechazados',
-                'value' => 0,
-                'icon'  => 'fas fa-times-circle',
-                'class' => 'danger'
-            ]
-        ];
+            $kpis = [
+                [
+                    'title' => 'Equipos activos',
+                    'value' => $resumen['equipos_activos'],
+                    'icon'  => 'fas fa-users',
+                    'class' => 'info'
+                ],
+                [
+                    'title' => 'Personas afiliadas',
+                    'value' => $resumen['personas_afiliadas'],
+                    'icon'  => 'fas fa-user-check',
+                    'class' => 'success'
+                ],
+                [
+                    'title' => 'Pendientes',
+                    'value' => $resumen['pendientes'],
+                    'icon'  => 'fas fa-clock',
+                    'class' => 'warning'
+                ],
+                [
+                    'title' => 'Rechazados',
+                    'value' => $resumen['rechazados'],
+                    'icon'  => 'fas fa-times-circle',
+                    'class' => 'danger'
+                ]
+            ];
+        }
 
         view(
             'pages.ligas.detalle.php',
