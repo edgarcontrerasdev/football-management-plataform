@@ -1,5 +1,5 @@
 <?php
-$equipoNombre = htmlspecialchars((string) ($equipo['nombre'] ?? 'Equipo'), ENT_QUOTES, 'UTF-8');
+$equipoNombre = htmlspecialchars((string) ($equipo['equipo'] ?? 'Equipo'), ENT_QUOTES, 'UTF-8');
 $equipoSiglas = trim((string) ($equipo['siglas'] ?? ''));
 $escudoNombre = !empty($equipo['escudo']) ? basename((string) $equipo['escudo']) : 'default.png';
 $escudoRuta = ASSETS . '/img/equipos/' . rawurlencode($escudoNombre);
@@ -20,102 +20,37 @@ $escudoRuta = ASSETS . '/img/equipos/' . rawurlencode($escudoNombre);
                         <?= $equipoSiglas !== '' ? htmlspecialchars($equipoSiglas, ENT_QUOTES, 'UTF-8') : 'Sin siglas registradas' ?>
                     </div>
                     <div class="small text-muted mt-2">
-                        <i class="bi bi-calendar3 me-1"></i>
-                        Registro permanente del equipo
+                        <i class="bi bi-shield-check me-1"></i>Identidad permanente del equipo
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-<!-- TABS -->
-<div class="card shadow-sm border-0">
-
+    <div class="card shadow-sm border-0">
         <div class="card-header bg-white">
-            <ul class="nav nav-tabs card-header-tabs" id="equipoTabs">
-
-                <li class="nav-item">
-                    <a class="nav-link active" data-bs-toggle="tab" href="#info">
-                       <i class="bi bi-info"></i> Información
-                    </a>
-                </li>
-
-                <li class="nav-item">
-                    <a class="nav-link" data-bs-toggle="tab" href="#plantilla">
-                       <i class="bi bi-people"></i> Plantilla
-                    </a>
-                </li>
-
-                <li class="nav-item">
-                    <a class="nav-link" data-bs-toggle="tab" href="#afiliaciones">
-                        <i class="bi bi-person-badge"> </i>Afiliaciones
-                    </a>
-                </li>
-
-                <li class="nav-item">
-                    <a class="nav-link" data-bs-toggle="tab" href="#documentos">
-                        <i class="bi bi-folder"></i>Documentos
-                    </a>
-                </li>
-
-                <li class="nav-item">
-                    <a class="nav-link" data-bs-toggle="tab" href="#pagos">
-                       <i class="bi bi-cash"></i> Pagos
-                    </a>
-                </li>
-
-                <li class="nav-item">
-                    <a class="nav-link" data-bs-toggle="tab" href="#deportivo">
-                        <i class="bi bi-trophy"></i>Deportivo
-                    </a>
-                </li>
-
+            <ul class="nav nav-tabs card-header-tabs flex-wrap" id="equipoTabs">
+                <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#info"><i class="bi bi-info-circle me-1"></i>Información</a></li>
+                <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#plantilla"><i class="bi bi-people me-1"></i>Plantilla</a></li>
+                <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#afiliaciones"><i class="bi bi-person-badge me-1"></i>Afiliaciones</a></li>
+                <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#documentos"><i class="bi bi-folder me-1"></i>Documentos</a></li>
+                <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#pagos"><i class="bi bi-cash me-1"></i>Pagos</a></li>
+                <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#deportivo"><i class="bi bi-trophy me-1"></i>Deportivo</a></li>
             </ul>
         </div>
-
-        <div class="card-body">
-
+        <div class="card-body p-3 p-md-4">
             <div class="tab-content">
-
-                <!-- INFORMACION -->
-                <div class="tab-pane fade show active" id="info">
-                    <?php require 'tabs/informacion.php'; ?>
-                </div>
-
-                <!-- PLANTILLA -->
-                <div class="tab-pane fade" id="plantilla">
-                    <?php require 'tabs/plantilla.php'; ?>
-                </div>
-
-                <!-- AFILIACIONES -->
-                <div class="tab-pane fade" id="afiliaciones">
-                    <?php require 'tabs/afiliaciones.php'; ?>
-                </div>
-
-                <!-- DOCUMENTOS -->
-                <div class="tab-pane fade" id="documentos">
-                    <?php require 'tabs/documentos.php'; ?>
-                </div>
-
-                <!-- PAGOS -->
-                <div class="tab-pane fade" id="pagos">
-                    <?php require 'tabs/pagos.php'; ?>
-                </div>
-
-                <!-- DEPORTIVO -->
-                <div class="tab-pane fade" id="deportivo">
-                    <?php require 'tabs/deportivo.php'; ?>
-                </div>
-
+                <div class="tab-pane fade show active" id="info"><?php require __DIR__ . '/tabs/informacion.php'; ?></div>
+                <div class="tab-pane fade" id="plantilla"><?php require __DIR__ . '/tabs/plantilla.php'; ?></div>
+                <div class="tab-pane fade" id="afiliaciones"><?php require __DIR__ . '/tabs/afiliaciones.php'; ?></div>
+                <div class="tab-pane fade" id="documentos"><?php require __DIR__ . '/tabs/documentos.php'; ?></div>
+                <div class="tab-pane fade" id="pagos"><?php require __DIR__ . '/tabs/pagos.php'; ?></div>
+                <div class="tab-pane fade" id="deportivo"><?php require __DIR__ . '/tabs/deportivo.php'; ?></div>
             </div>
-
         </div>
-
+    </div>
 </div>
 
 <?php startSection('scripts') ?>
 <script src="<?= BASE_URL ?>/public/assets/js/admin/equipos/equipo-dashboard.js"></script>
 <?php endSection('scripts') ?>
-
-
-</div>
