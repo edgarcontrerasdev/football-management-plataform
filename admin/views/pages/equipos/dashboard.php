@@ -51,6 +51,3 @@ $escudoRuta = ASSETS . '/img/equipos/' . rawurlencode($escudoNombre);
     </div>
 </div>
 
-<?php startSection('scripts') ?>
-<script src="<?= BASE_URL ?>/public/assets/js/admin/equipos/equipo-dashboard.js"></script>
-<?php endSection('scripts') ?>
