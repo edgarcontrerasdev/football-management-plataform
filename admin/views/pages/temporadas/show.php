@@ -50,6 +50,7 @@
                             <tbody>
                             <?php foreach ($ligasParticipantes as $ligaParticipante): ?>
                                 <?php
+                                    $puedeGestionarLiga = $puedeGestionarParticipantes && !empty($ligaParticipante['puede_gestionar']);
                                     $estadoParticipacion = $ligaParticipante['estado_participacion'];
                                     $claseEstado = $estadoParticipacion === 'activo'
                                         ? 'success'
@@ -68,6 +69,7 @@
                                     <td><span class="badge bg-<?= $claseEstado ?>"><?= htmlspecialchars($etiquetaEstado, ENT_QUOTES, 'UTF-8') ?></span></td>
                                     <?php if ($puedeGestionarParticipantes): ?>
                                         <td>
+                                            <?php if ($puedeGestionarLiga): ?>
                                             <div class="d-flex flex-wrap gap-2">
                                                 <?php if ($estadoParticipacion !== 'activo'): ?>
                                                     <form method="POST" action="index.php?page=temporadas&action=resolverParticipacionLiga">
@@ -95,6 +97,9 @@
                                                     </form>
                                                 <?php endif; ?>
                                             </div>
+                                            <?php else: ?>
+                                                <span class="text-muted small">Solo consulta: la liga ya no tiene vínculo de gestión activo</span>
+                                            <?php endif; ?>
                                         </td>
                                     <?php endif; ?>
                                 </tr>
