@@ -764,11 +764,12 @@ class Liga
     {
         $stmt = $this->pdo->prepare("
             SELECT
-                COUNT(DISTINCT CASE WHEN le.estado_participacion = 'activo' THEN le.id END) AS equipos_activos,
-                COUNT(DISTINCT CASE WHEN le.estado_participacion = 'pendiente' THEN le.id END) AS pendientes,
-                COUNT(DISTINCT CASE WHEN le.estado_participacion = 'rechazado' THEN le.id END) AS rechazados,
-                COUNT(DISTINCT CASE WHEN af.estado_afiliacion = 'activa' THEN af.afiliado_id END) AS personas_afiliadas
+                COUNT(DISTINCT CASE WHEN lt.estado = 'activo' AND temp.estado = 'activa' AND le.estado_participacion = 'activo' THEN le.id END) AS equipos_activos,
+                COUNT(DISTINCT CASE WHEN lt.estado = 'activo' AND temp.estado = 'activa' AND le.estado_participacion = 'pendiente' THEN le.id END) AS pendientes,
+                COUNT(DISTINCT CASE WHEN lt.estado = 'activo' AND temp.estado = 'activa' AND le.estado_participacion = 'rechazado' THEN le.id END) AS rechazados,
+                COUNT(DISTINCT CASE WHEN lt.estado = 'activo' AND temp.estado = 'activa' AND le.estado_participacion = 'activo' AND af.estado_afiliacion = 'activa' THEN af.afiliado_id END) AS personas_afiliadas
             FROM tb_liga_temporadas lt
+            INNER JOIN tb_temporadas temp ON temp.id = lt.temporada_id
             LEFT JOIN tb_liga_equipos le ON le.liga_temporada_id = lt.id
             LEFT JOIN tb_afiliaciones af ON af.liga_equipo_id = le.id
             WHERE lt.liga_id = :liga_id
