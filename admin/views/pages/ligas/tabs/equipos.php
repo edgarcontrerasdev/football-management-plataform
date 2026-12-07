@@ -127,7 +127,7 @@ $estadosDocumentacion = [
                                 <span class="text-warning small">Pendiente del consentimiento del equipo titular</span>
                             <?php elseif ($estadoParticipacion === 'pendiente'): ?>
                                 <span class="text-muted small">Pendiente de autorización de temporada</span>
-                            <?php elseif (in_array($estadoParticipacion, ['activo', 'suspendido'], true) && ($ligaTemporada['estado'] ?? '') === 'activo'): ?>
+                            <?php elseif (in_array($estadoParticipacion, ['activo', 'suspendido'], true) && ($ligaTemporada['estado'] ?? '') === 'activo' && Auth::role() === 'LIGA'): ?>
                                 <div class="d-flex flex-wrap gap-1">
                                     <?php if ($estadoParticipacion === 'activo'): ?>
                                         <form method="POST" action="index.php?page=ligas&action=cambiarParticipacionEquipo">
@@ -154,6 +154,8 @@ $estadosDocumentacion = [
                                 </div>
                             <?php elseif ($estadoParticipacion === 'baja'): ?>
                                 <span class="text-muted small">Baja registrada<?= !empty($equipo['motivo_baja']) ? ': ' . htmlspecialchars($equipo['motivo_baja'], ENT_QUOTES, 'UTF-8') : '' ?></span>
+                            <?php elseif (in_array($estadoParticipacion, ['activo', 'suspendido'], true) && ($ligaTemporada['estado'] ?? '') === 'activo'): ?>
+                                <span class="text-muted small">La administración de esta participación corresponde a la liga.</span>
                             <?php else: ?>
                                 <span class="text-muted small">Sin acciones</span>
                             <?php endif; ?>
