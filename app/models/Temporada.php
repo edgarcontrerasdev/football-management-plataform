@@ -101,13 +101,29 @@ class Temporada
             SELECT l.id AS liga_id, l.nombre AS liga_nombre, l.siglas,
                    lt.id AS liga_temporada_id,
                    COALESCE(lt.estado, 'no_vinculada') AS estado_participacion,
-                   lt.fecha_solicitud, lt.fecha_alta
+                   lt.fecha_solicitud, lt.fecha_alta,
+                   CASE WHEN EXISTS (
+                       SELECT 1 FROM tb_liga_organismos lo
+                       WHERE lo.organismo_id = t.organismo_id
+                         AND lo.liga_id = l.id
+                         AND lo.es_gestor = 1
+                         AND lo.estado = 'activo'
+                   ) THEN 1 ELSE 0 END AS puede_gestionar
             FROM tb_temporadas t
-            INNER JOIN tb_liga_organismos lo
-                ON lo.organismo_id = t.organismo_id
-               AND lo.es_gestor = 1
-               AND lo.estado = 'activo'
-            INNER JOIN tb_ligas l ON l.id = lo.liga_id
+            INNER JOIN tb_ligas l ON (
+                EXISTS (
+                    SELECT 1 FROM tb_liga_organismos lo
+                    WHERE lo.organismo_id = t.organismo_id
+                      AND lo.liga_id = l.id
+                      AND lo.es_gestor = 1
+                      AND lo.estado = 'activo'
+                )
+                OR EXISTS (
+                    SELECT 1 FROM tb_liga_temporadas lth
+                    WHERE lth.temporada_id = t.id
+                      AND lth.liga_id = l.id
+                )
+            )
             LEFT JOIN tb_liga_temporadas lt
                 ON lt.liga_id = l.id AND lt.temporada_id = t.id
             WHERE t.id = :temporada_id
