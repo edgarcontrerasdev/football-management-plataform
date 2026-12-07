@@ -43,9 +43,14 @@ class Torneo{
                 return false;
             }
 
-            $params[':id'] = $id;
+            $parametros = [];
+            foreach ($params as $nombre => $valor) {
+                $parametros[':' . ltrim((string) $nombre, ':')] = $valor;
+            }
+            $parametros[':id'] = $id;
+
             $stmt = $this->pdo->prepare($sql);
-            $stmt->execute($params);
+            $stmt->execute($parametros);
 
             if ($iniciarTransaccion) $this->pdo->commit();
             // Cero filas modificadas también es válido si los datos enviados
