@@ -1,0 +1,151 @@
+-- AFEC-LAP | Preflight de gobernanza e integridad historica
+-- SOLO LECTURA: este archivo contiene exclusivamente sentencias SELECT.
+-- No crea, modifica ni elimina datos, indices o tablas.
+--
+-- Ejecutar sobre una COPIA de afec_v2 antes de aplicar migraciones.
+-- Ejecutar los bloques por etapa:
+--   A) Antes de 20261122_temporadas_por_ambito.sql.
+--   B) Despues de aplicar las migraciones de temporadas, equipos y afiliaciones.
+--
+-- IMPORTANTE:
+--   * No ejecutar migraciones sobre la base productiva/local original sin respaldo.
+--   * No corregir automaticamente los hallazgos: son datos historicos que requieren
+--     revision y decision explicita.
+--   * Los bloques B requieren que existan las tablas/columnas creadas por las
+--     migraciones correspondientes.
+
+USE afec_v2;
+
+-- ============================================================================
+-- A. PRECONDICIONES ANTES DE 20261122_temporadas_por_ambito.sql
+-- ============================================================================
+
+-- A1. La migracion inicial asume que existe el organismo AFEC con id=1.
+SELECT id, nombre, estado
+FROM tb_organismos
+WHERE id = 1;
+
+-- A2. La migracion inicial fue escrita para una sola temporada preexistente.
+-- Si devuelve un total distinto de 1, detenerse y revisar el UPDATE que asigna
+-- organismo_id=1 a TODAS las temporadas.
+SELECT COUNT(*) AS total_temporadas,
+       GROUP_CONCAT(id ORDER BY id) AS temporada_ids
+FROM tb_temporadas;
+
+-- A3. Mostrar temporadas existentes y sus relaciones actuales con ligas.
+SELECT t.id, t.temporada, t.estado, t.es_actual,
+       COUNT(DISTINCT lt.liga_id) AS ligas_relacionadas,
+       GROUP_CONCAT(DISTINCT lt.liga_id ORDER BY lt.liga_id) AS liga_ids
+FROM tb_temporadas t
+LEFT JOIN tb_liga_temporadas lt ON lt.temporada_id = t.id
+GROUP BY t.id, t.temporada, t.estado, t.es_actual
+ORDER BY t.id;
+
+-- A4. Verificar que la columna/indice que la migracion elimina existe.
+SELECT INDEX_NAME, NON_UNIQUE
+FROM information_schema.STATISTICS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'tb_temporadas'
+  AND INDEX_NAME = 'uq_temporadas_nombre';
+
+-- ============================================================================
+-- B. VALIDACIONES DESPUES DE LAS MIGRACIONES DE GOBERNANZA
+-- ============================================================================
+
+-- B1. Temporadas activas multiples dentro del mismo ambito/propietario.
+SELECT ambito_tipo, propietario_id,
+       COUNT(*) AS temporadas_activas,
+       GROUP_CONCAT(id ORDER BY id) AS temporada_ids
+FROM tb_temporadas
+WHERE estado = 'activa'
+GROUP BY ambito_tipo, propietario_id
+HAVING COUNT(*) > 1;
+
+-- B2. Temporadas cuyo estado y bandera es_actual no concuerdan.
+-- Revisar cada fila; no todas las temporadas activas necesariamente deben
+-- compartir la bandera si la regla de negocio del ambito exige una sola actual.
+SELECT id, temporada, ambito_tipo, organismo_id, liga_propietaria_id,
+       estado, es_actual
+FROM tb_temporadas
+WHERE (estado = 'activa' AND es_actual <> 1)
+   OR (estado <> 'activa' AND es_actual = 1)
+ORDER BY ambito_tipo, organismo_id, liga_propietaria_id, id;
+
+-- B3. Participaciones activas vinculadas a una liga-temporada o temporada
+-- que ya no esta activa. Se conservan; el resultado requiere revision.
+SELECT le.id AS liga_equipo_id, le.equipo_id,
+       lt.id AS liga_temporada_id, lt.liga_id, lt.estado AS estado_vinculo,
+       t.id AS temporada_id, t.temporada, t.estado AS estado_temporada,
+       le.estado_participacion
+FROM tb_liga_equipos le
+INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+WHERE le.estado_participacion = 'activo'
+  AND (lt.estado <> 'activo' OR t.estado <> 'activa')
+ORDER BY t.id, lt.liga_id, le.equipo_id;
+
+-- B4. Afiliaciones activas o en tramite sobre participaciones que ya no estan
+-- vigentes. No se desactivan automaticamente: revisar caso por caso.
+SELECT a.id AS afiliacion_id, a.afiliado_id, a.rol_id,
+       a.estado_afiliacion, a.estado_tramite,
+       le.id AS liga_equipo_id, le.estado_participacion,
+       lt.estado AS estado_vinculo, t.id AS temporada_id,
+       t.estado AS estado_temporada
+FROM tb_afiliaciones a
+INNER JOIN tb_liga_equipos le ON le.id = a.liga_equipo_id
+INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+WHERE (a.estado_afiliacion = 'activa' OR a.estado_tramite = 'en_proceso')
+  AND (le.estado_participacion <> 'activo'
+       OR lt.estado <> 'activo'
+       OR t.estado <> 'activa')
+ORDER BY a.afiliado_id, a.liga_equipo_id, a.rol_id, a.id;
+
+-- B5. Duplicados que impedirian imponer unicidad logica por persona,
+-- participacion y rol. Considera afiliaciones activas O en_proceso.
+SELECT afiliado_id, liga_equipo_id, rol_id,
+       COUNT(*) AS registros_relevantes,
+       GROUP_CONCAT(
+           CONCAT(id, ':', estado_afiliacion, '/', estado_tramite)
+           ORDER BY id SEPARATOR ', '
+       ) AS detalle
+FROM tb_afiliaciones
+WHERE estado_afiliacion = 'activa'
+   OR estado_tramite = 'en_proceso'
+GROUP BY afiliado_id, liga_equipo_id, rol_id
+HAVING COUNT(*) > 1
+ORDER BY afiliado_id, liga_equipo_id, rol_id;
+
+-- B6. Solicitudes de autorizacion pendientes duplicadas por persona,
+-- participacion y rol. Debe ejecutarse despues de crear la tabla.
+SELECT afiliado_id, liga_equipo_id, rol_id,
+       COUNT(*) AS solicitudes_pendientes,
+       GROUP_CONCAT(id ORDER BY id) AS solicitud_ids
+FROM tb_autorizaciones_afiliacion_equipo
+WHERE estado = 'pendiente'
+GROUP BY afiliado_id, liga_equipo_id, rol_id
+HAVING COUNT(*) > 1
+ORDER BY afiliado_id, liga_equipo_id, rol_id;
+
+-- B7. Equipos sin liga propietaria asignada. Pueden ser historicos ambiguos;
+-- no asignar una liga automaticamente sin evidencia.
+SELECT id, nombre, siglas, liga_id
+FROM tb_equipos
+WHERE liga_id IS NULL
+ORDER BY id;
+
+-- B8. Comprobar si hay equipos relacionados historicamente con mas de una
+-- liga; estos no deben recibir propietario inferido automaticamente.
+SELECT le.equipo_id,
+       COUNT(DISTINCT lt.liga_id) AS ligas_historicas,
+       GROUP_CONCAT(DISTINCT lt.liga_id ORDER BY lt.liga_id) AS liga_ids
+FROM tb_liga_equipos le
+INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+GROUP BY le.equipo_id
+HAVING COUNT(DISTINCT lt.liga_id) > 1
+ORDER BY le.equipo_id;
+
+-- ============================================================================
+-- FIN. Cualquier resultado debe documentarse y resolverse antes de crear
+-- restricciones unicas adicionales o habilitar cambios sobre datos historicos.
+-- ============================================================================
