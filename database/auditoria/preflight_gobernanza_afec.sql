@@ -1,5 +1,5 @@
 -- AFEC-LAP | Preflight de gobernanza e integridad historica
--- SOLO LECTURA: este archivo contiene exclusivamente sentencias SELECT.
+-- SOLO LECTURA: USE selecciona la base de datos y el resto del archivo son SELECT.
 -- No crea, modifica ni elimina datos, indices o tablas.
 --
 -- Ejecutar sobre una COPIA de afec_v2 antes de aplicar migraciones.
