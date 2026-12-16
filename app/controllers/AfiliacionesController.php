@@ -716,8 +716,11 @@ final class AfiliacionesController
             }
 
             $stmt = $this->db->prepare("
-                SELECT * FROM tb_autorizaciones_afiliacion_equipo
-                WHERE id = :id FOR UPDATE
+                SELECT au.*
+                FROM tb_autorizaciones_afiliacion_equipo au
+                WHERE au.id = :id
+                  AND au.rol_solicitante IN ('LIGA', 'ORGANISMO')
+                FOR UPDATE
             ");
             $stmt->execute([':id' => $solicitudId]);
             $solicitud = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -725,6 +728,17 @@ final class AfiliacionesController
                 || !in_array((int) $solicitud['equipo_id'], $this->equiposDelUsuario(), true)) {
                 $this->db->rollBack();
                 $this->json(['success' => false, 'message' => 'La solicitud no existe, ya fue atendida o no pertenece a tu equipo.'], 403);
+                return;
+            }
+
+            if ($decision === 'rechazar' && $motivo === '') {
+                $this->db->rollBack();
+                $this->json(['success' => false, 'message' => 'Indica el motivo del rechazo.'], 422);
+                return;
+            }
+            if (mb_strlen($motivo) > 255) {
+                $this->db->rollBack();
+                $this->json(['success' => false, 'message' => 'El motivo no puede superar 255 caracteres.'], 422);
                 return;
             }
 
@@ -800,8 +814,37 @@ final class AfiliacionesController
                 ':afiliacion' => $afiliacionId,
                 ':id' => $solicitudId
             ]);
+
+            $ligaStmt = $this->db->prepare("
+                SELECT lt.liga_id FROM tb_liga_equipos le
+                INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                WHERE le.id = :id
+            ");
+            $ligaStmt->execute([':id' => (int) $solicitud['liga_equipo_id']]);
+            $ligaId = (int) $ligaStmt->fetchColumn();
+            $rolDestino = (string) $solicitud['rol_solicitante'];
+            $mensajeRespuesta = $decision === 'aprobar'
+                ? 'El equipo autorizó el inicio del trámite. La afiliación quedó inactiva y pendiente de revisión institucional.'
+                : 'El equipo rechazó la solicitud de preafiliación.' . ($motivo !== '' ? ' Motivo: ' . $motivo : '');
+            $this->cerrarAvisoAutorizacionAfiliacion($solicitudId, $mensajeRespuesta);
+            $this->notificarAutorizacionAfiliacion(
+                $solicitudId,
+                $ligaId,
+                (int) $solicitud['equipo_id'],
+                [$rolDestino],
+                'Respuesta del equipo a la preafiliación',
+                $mensajeRespuesta,
+                (int) Auth::id(),
+                'respuesta_preafiliacion'
+            );
+
             $this->db->commit();
-            $this->json(['success' => true, 'message' => $decision === 'aprobar' ? 'Autorización registrada y trámite iniciado.' : 'Solicitud rechazada.']);
+            $this->json([
+                'success' => true,
+                'message' => $decision === 'aprobar'
+                    ? 'Autorización registrada. El trámite quedó pendiente de revisión institucional.'
+                    : 'Solicitud rechazada y notificada al solicitante.'
+            ]);
         } catch (Throwable $e) {
             if ($this->db->inTransaction()) $this->db->rollBack();
             error_log('AfiliacionesController::responder: ' . $e->getMessage());
