@@ -677,6 +677,7 @@ class UsersController
     public function misAsignaciones(): void
     {
         $asignaciones = $this->userModel->listarAsignacionesPendientes((int) Auth::id());
+        $alcancesActivos = $this->userModel->contarAlcancesActivos((int) Auth::id());
         $viewPath = ROOT_PATH . '/admin/views/pages/users/asignaciones.php';
         include ROOT_PATH . '/admin/views/layout.php';
     }
@@ -723,6 +724,12 @@ class UsersController
             $_SESSION['success'] = $decision === 'aceptar'
                 ? 'La asignación fue aceptada. Ya tienes acceso al ámbito correspondiente.'
                 : 'La asignación fue rechazada. Se conservó el historial de la solicitud.';
+
+            if ($decision === 'aceptar'
+                && $this->userModel->contarAsignacionesPendientes((int) Auth::id()) === 0) {
+                header('Location: index.php');
+                exit;
+            }
         } catch (Throwable $e) {
             error_log('Error al resolver asignación de usuario: ' . $e->getMessage());
             $_SESSION['error'] = $e instanceof RuntimeException
