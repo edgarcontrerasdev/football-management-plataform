@@ -532,7 +532,7 @@ class User
                               OR EXISTS (
                                   SELECT 1 FROM tb_liga_organismos lo
                                   WHERE lo.liga_id = lt.liga_id
-                                    AND lo.organismo_id = :organismo_id
+                                    AND lo.organismo_id = :organismo_id_vinculo
                                     AND lo.estado = 'activo' AND lo.es_gestor = 1
                               )
                           )
@@ -540,7 +540,8 @@ class User
                     ");
                     $participacionStmt->execute([
                         ':equipo_id' => $entidadId,
-                        ':organismo_id' => $organismoId
+                        ':organismo_id_scope' => $organismoId,
+                        ':organismo_id_vinculo' => $organismoId
                     ]);
                     if (!$participacionStmt->fetchColumn()) {
                         throw new RuntimeException('El equipo ya no tiene una participación vigente para esta asignación.');
