@@ -21,7 +21,7 @@ ON DUPLICATE KEY UPDATE
 INSERT INTO tb_rol_permisos (rol_id, permiso_id)
 SELECT r.id, p.id
 FROM tb_roles r
-INNER JOIN tb_permisos p
+CROSS JOIN tb_permisos p
 WHERE
     r.clave = 'ADMIN'
     OR (r.clave = 'ORGANISMO' AND p.clave IN (
