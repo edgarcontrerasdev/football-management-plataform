@@ -23,9 +23,11 @@ class Torneo{
         try {
             $bloqueo = $this->pdo->prepare("
                 SELECT tor.estado, lt.estado AS estado_vinculacion,
-                       temp.estado AS estado_temporada
+                       temp.estado AS estado_temporada, temp.es_actual,
+                       l.estado AS estado_liga
                 FROM tb_torneos tor
                 INNER JOIN tb_liga_temporadas lt ON lt.id = tor.liga_temporada_id
+                INNER JOIN tb_ligas l ON l.id = lt.liga_id
                 INNER JOIN tb_temporadas temp ON temp.id = lt.temporada_id
                 WHERE tor.id = :id
                 FOR UPDATE
@@ -37,7 +39,9 @@ class Torneo{
                 !$vigencia
                 || in_array(strtolower((string) $vigencia['estado']), ['finalizado', 'cancelado'], true)
                 || ($vigencia['estado_vinculacion'] ?? '') !== 'activo'
+                || ($vigencia['estado_liga'] ?? '') !== 'activo'
                 || ($vigencia['estado_temporada'] ?? '') !== 'activa'
+                || (int) ($vigencia['es_actual'] ?? 0) !== 1
             ) {
                 if ($iniciarTransaccion) $this->pdo->rollBack();
                 return false;
@@ -166,11 +170,13 @@ class Torneo{
             $vigencia = $this->pdo->prepare("
                 SELECT lt.id
                 FROM tb_liga_temporadas lt
+                INNER JOIN tb_ligas l ON l.id = lt.liga_id
                 INNER JOIN tb_temporadas temp ON temp.id = lt.temporada_id
                 WHERE lt.id = :liga_temporada_id
                   AND lt.estado = 'activo'
                   AND temp.estado = 'activa'
                   AND temp.es_actual = 1
+                  AND l.estado = 'activo'
                 FOR UPDATE
             ");
             $vigencia->execute([':liga_temporada_id' => (int) $data['liga_temporada_id']]);
@@ -188,6 +194,7 @@ class Torneo{
                       AND lt.estado = 'activo'
                       AND temp.estado = 'activa'
                   AND temp.es_actual = 1
+                  AND l.estado = 'activo'
                     LIMIT 1";
 
             $stmt = $this->pdo->prepare($sql);
@@ -303,11 +310,13 @@ class Torneo{
                   AND EXISTS (
                       SELECT 1
                       FROM tb_liga_temporadas lt
+                      INNER JOIN tb_ligas l ON l.id = lt.liga_id
                       INNER JOIN tb_temporadas temp ON temp.id = lt.temporada_id
                       WHERE lt.id = tb_torneos.liga_temporada_id
                         AND lt.estado = 'activo'
                         AND temp.estado = 'activa'
                   AND temp.es_actual = 1
+                  AND l.estado = 'activo'
                   )";
         return $this->ejecutarActualizacionEditable((int) $id, $sql, []);
     }
@@ -323,11 +332,13 @@ class Torneo{
                   AND EXISTS (
                       SELECT 1
                       FROM tb_liga_temporadas lt
+                      INNER JOIN tb_ligas l ON l.id = lt.liga_id
                       INNER JOIN tb_temporadas temp ON temp.id = lt.temporada_id
                       WHERE lt.id = tb_torneos.liga_temporada_id
                         AND lt.estado = 'activo'
                         AND temp.estado = 'activa'
                   AND temp.es_actual = 1
+                  AND l.estado = 'activo'
                   )";
         return $this->ejecutarActualizacionEditable((int) $id, $sql, [
             ':nombre' => $data['nombre'],
@@ -349,11 +360,13 @@ class Torneo{
                   AND EXISTS (
                       SELECT 1
                       FROM tb_liga_temporadas lt
+                      INNER JOIN tb_ligas l ON l.id = lt.liga_id
                       INNER JOIN tb_temporadas temp ON temp.id = lt.temporada_id
                       WHERE lt.id = tb_torneos.liga_temporada_id
                         AND lt.estado = 'activo'
                         AND temp.estado = 'activa'
                   AND temp.es_actual = 1
+                  AND l.estado = 'activo'
                   )";
 
         return $this->ejecutarActualizacionEditable((int) $id, $sql, $data);
@@ -376,6 +389,7 @@ class Torneo{
                 AND lt.estado = 'activo'
                 AND temp.estado = 'activa'
                   AND temp.es_actual = 1
+                  AND l.estado = 'activo'
           )";
         return $this->ejecutarActualizacionEditable((int) $id, $sql, $data);
     }
@@ -391,11 +405,13 @@ class Torneo{
                   AND EXISTS (
                       SELECT 1
                       FROM tb_liga_temporadas lt
+                      INNER JOIN tb_ligas l ON l.id = lt.liga_id
                       INNER JOIN tb_temporadas temp ON temp.id = lt.temporada_id
                       WHERE lt.id = tb_torneos.liga_temporada_id
                         AND lt.estado = 'activo'
                         AND temp.estado = 'activa'
                   AND temp.es_actual = 1
+                  AND l.estado = 'activo'
                   )";
 
         return $this->ejecutarActualizacionEditable((int) $id, $sql, $data);
