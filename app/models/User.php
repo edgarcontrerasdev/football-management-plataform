@@ -468,7 +468,7 @@ class User
         $this->pdo->beginTransaction();
         try {
             $stmt = $this->pdo->prepare("
-                SELECT id, usuario_id, tipo_entidad, entidad_id, estado
+                SELECT id, usuario_id, organismo_id, tipo_entidad, entidad_id, estado
                 FROM tb_usuario_alcances
                 WHERE id = :id
                 FOR UPDATE
@@ -481,6 +481,73 @@ class User
             }
             if ($alcance['estado'] !== 'pendiente') {
                 throw new RuntimeException('Esta asignación ya fue atendida.');
+            }
+
+            if ($decision === 'aceptar') {
+                $usuarioStmt = $this->pdo->prepare("SELECT estado FROM tb_usuarios WHERE id = :id FOR UPDATE");
+                $usuarioStmt->execute([':id' => $usuarioId]);
+                if ($usuarioStmt->fetchColumn() !== 'activo') {
+                    throw new RuntimeException('La cuenta está inactiva y no puede aceptar asignaciones.');
+                }
+
+                $tipo = (string) $alcance['tipo_entidad'];
+                $entidadId = (int) $alcance['entidad_id'];
+                $organismoId = !empty($alcance['organismo_id']) ? (int) $alcance['organismo_id'] : null;
+
+                if ($tipo === 'organismo') {
+                    $entidadStmt = $this->pdo->prepare("SELECT id FROM tb_organismos WHERE id = :id AND estado = 'activo' FOR UPDATE");
+                    $entidadStmt->execute([':id' => $entidadId]);
+                    if (!$entidadStmt->fetchColumn()) {
+                        throw new RuntimeException('El organismo ya no está activo; solicita una nueva asignación al administrador.');
+                    }
+                } elseif ($tipo === 'liga') {
+                    $entidadStmt = $this->pdo->prepare("SELECT id FROM tb_ligas WHERE id = :id AND estado = 'activo' FOR UPDATE");
+                    $entidadStmt->execute([':id' => $entidadId]);
+                    if (!$entidadStmt->fetchColumn()) {
+                        throw new RuntimeException('La liga ya no está activa; solicita una nueva asignación al administrador.');
+                    }
+
+                    if ($organismoId !== null) {
+                        $vinculoStmt = $this->pdo->prepare("
+                            SELECT id FROM tb_liga_organismos
+                            WHERE liga_id = :liga_id AND organismo_id = :organismo_id
+                              AND estado = 'activo' AND es_gestor = 1
+                            LIMIT 1 FOR UPDATE
+                        ");
+                        $vinculoStmt->execute([':liga_id' => $entidadId, ':organismo_id' => $organismoId]);
+                        if (!$vinculoStmt->fetchColumn()) {
+                            throw new RuntimeException('El vínculo gestor de la liga ya no está vigente.');
+                        }
+                    }
+                } elseif ($tipo === 'equipo') {
+                    $participacionStmt = $this->pdo->prepare("
+                        SELECT le.id
+                        FROM tb_liga_equipos le
+                        INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                        WHERE le.equipo_id = :equipo_id
+                          AND le.estado_participacion = 'activo'
+                          AND lt.estado = 'activo'
+                          AND (
+                              :organismo_id IS NULL
+                              OR EXISTS (
+                                  SELECT 1 FROM tb_liga_organismos lo
+                                  WHERE lo.liga_id = lt.liga_id
+                                    AND lo.organismo_id = :organismo_id
+                                    AND lo.estado = 'activo' AND lo.es_gestor = 1
+                              )
+                          )
+                        LIMIT 1 FOR UPDATE
+                    ");
+                    $participacionStmt->execute([
+                        ':equipo_id' => $entidadId,
+                        ':organismo_id' => $organismoId
+                    ]);
+                    if (!$participacionStmt->fetchColumn()) {
+                        throw new RuntimeException('El equipo ya no tiene una participación vigente para esta asignación.');
+                    }
+                } else {
+                    throw new RuntimeException('El tipo de asignación no está permitido.');
+                }
             }
 
             $nuevoEstado = $decision === 'aceptar' ? 'activo' : 'rechazado';
@@ -519,6 +586,25 @@ class User
                     : ('Asignación rechazada por el usuario designado.' . ($motivo ? ' Motivo: ' . trim($motivo) : '')),
                 ':alcance_id' => $alcanceId,
                 ':usuario_id' => $usuarioId
+            ]);
+
+            $historial = $this->pdo->prepare("
+                INSERT INTO tb_comunicacion_respuestas
+                    (comunicacion_id, usuario_id, tipo_respuesta, mensaje, estado)
+                SELECT c.id, :usuario_id, :tipo_respuesta, :mensaje, 'registrada'
+                FROM tb_comunicaciones c
+                WHERE c.origen_modulo = 'usuarios'
+                  AND c.origen_entidad = 'usuario_alcance'
+                  AND c.origen_entidad_id = :alcance_id
+                LIMIT 1
+            ");
+            $historial->execute([
+                ':usuario_id' => $usuarioId,
+                ':tipo_respuesta' => $decision === 'aceptar' ? 'aceptacion_asignacion' : 'rechazo_asignacion',
+                ':mensaje' => $decision === 'aceptar'
+                    ? 'El usuario aceptó la asignación propuesta.'
+                    : ('El usuario rechazó la asignación propuesta.' . ($motivo ? ' Motivo: ' . trim($motivo) : '')),
+                ':alcance_id' => $alcanceId
             ]);
 
             $this->pdo->commit();
