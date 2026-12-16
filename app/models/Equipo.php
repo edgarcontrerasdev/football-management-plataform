@@ -510,6 +510,7 @@ class Equipo{
             $temporadaStmt = $this->pdo->prepare("
                 SELECT lt.liga_id, lt.temporada_id, t.temporada
                 FROM tb_liga_temporadas lt
+                INNER JOIN tb_ligas l ON l.id = lt.liga_id
                 INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
                 WHERE lt.id = :liga_temporada_id
                   AND lt.estado = 'activo'
@@ -665,11 +666,13 @@ class Equipo{
             $stmt = $this->pdo->prepare("
                 SELECT s.*, e.nombre AS equipo_nombre, e.liga_id AS equipo_liga_id,
                        lt.liga_id, lt.temporada_id, lt.estado AS liga_temporada_estado,
+                       l.estado AS liga_estado,
                        t.temporada, t.estado AS temporada_estado, t.es_actual,
                        o.nombre AS organismo
                 FROM tb_solicitudes_alta_equipos s
                 INNER JOIN tb_equipos e ON e.id = s.equipo_id
                 INNER JOIN tb_liga_temporadas lt ON lt.id = s.liga_temporada_id
+                INNER JOIN tb_ligas l ON l.id = lt.liga_id
                 INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
                 LEFT JOIN tb_organismos o ON o.id = s.organismo_id
                 WHERE s.id = :id
@@ -688,6 +691,7 @@ class Equipo{
             if ($decision === 'aprobar') {
                 if (
                     $solicitud['liga_temporada_estado'] !== 'activo'
+                    || $solicitud['liga_estado'] !== 'activo'
                     || $solicitud['temporada_estado'] !== 'activa'
                     || (int) $solicitud['es_actual'] !== 1
                 ) {
@@ -880,6 +884,7 @@ class Equipo{
                   AND le.equipo_id = :equipo_id
                   AND le.estado_participacion = 'pendiente'
                   AND lt.estado = 'activo'
+                  AND l.estado = 'activo'
                   AND t.estado = 'activa'
                   AND t.es_actual = 1
                 FOR UPDATE
