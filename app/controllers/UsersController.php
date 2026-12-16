@@ -530,13 +530,23 @@ class UsersController
                 $update = [
                     'usuario' => $usuario,
                     'rol_id' => $rolId,
-                    'organismo_id' => $organismoId,
-                    'organismo_scope' => $key === 'ORGANISMO',
-                    'liga_id' => $ligaId,
-                    'equipo_id' => $equipoId,
-                    'usuario_asignador_id' => (int) Auth::id(),
                     'avatar' => $avatar
                 ];
+
+                // No se revoca ni se vuelve a proponer un alcance cuando el
+                // administrador solo modifica datos de la cuenta.
+                $scopeChanged = (int) $user['rol_id'] !== $rolId
+                    || (int) ($user['organismo_id'] ?? 0) !== (int) ($organismoId ?? 0)
+                    || (int) ($user['liga_id'] ?? 0) !== (int) ($ligaId ?? 0)
+                    || (int) ($user['equipo_id'] ?? 0) !== (int) ($equipoId ?? 0);
+
+                if ($scopeChanged) {
+                    $update['organismo_id'] = $organismoId;
+                    $update['organismo_scope'] = $key === 'ORGANISMO';
+                    $update['liga_id'] = $ligaId;
+                    $update['equipo_id'] = $equipoId;
+                    $update['usuario_asignador_id'] = (int) Auth::id();
+                }
                 $password = (string) ($_POST['password'] ?? '');
                 if ($password !== '') {
                     $update['password'] = password_hash($password, PASSWORD_DEFAULT);
@@ -549,9 +559,11 @@ class UsersController
                         unlink($oldPath);
                     }
                 }
-                $_SESSION['success'] = $key === 'ADMIN'
-                    ? 'El usuario se actualizó correctamente.'
-                    : 'Los datos se actualizaron y la nueva asignación quedó pendiente de aceptación.';
+                $_SESSION['success'] = !$scopeChanged
+                    ? 'Los datos de la cuenta se actualizaron correctamente.'
+                    : ($key === 'ADMIN'
+                        ? 'El usuario se actualizó correctamente.'
+                        : 'Los datos se actualizaron y la nueva asignación quedó pendiente de aceptación.');
                 header('Location: index.php?page=users');
                 exit;
             }
