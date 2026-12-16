@@ -5,20 +5,29 @@ document.addEventListener('DOMContentLoaded', () => {
     const results = document.getElementById('af-resultados');
     const selected = document.getElementById('af-afiliado');
     const csrfToken = document.querySelector('input[name="_csrf_token"]')?.value || '';
-    document.querySelectorAll('form[action*="action=responder"]').forEach(form => {
+    document.querySelectorAll('form.afiliacion-accion, form[action*="action=responder"]').forEach(form => {
         form.addEventListener('submit', async event => {
             event.preventDefault();
             const submitter = event.submitter;
-            if (submitter && submitter.value === 'rechazar' && !window.confirm('¿Rechazar esta solicitud de afiliación?')) return;
             const data = new FormData(form);
-            if (submitter) data.set(submitter.name, submitter.value);
+            if (submitter && submitter.name) data.set(submitter.name, submitter.value);
+            const decision = String(data.get('decision') || '');
+            const motivo = String(data.get('motivo') || '').trim();
+            if (decision === 'rechazar' && !motivo) {
+                window.alert('Indica el motivo del rechazo.');
+                return;
+            }
+            if (decision === 'rechazar' && !window.confirm('¿Rechazar esta solicitud?')) return;
+            if (decision === 'activar' && !window.confirm('Confirma que ya verificaste los requisitos y documentos para activar oficialmente esta afiliación.')) return;
             try {
                 const response = await fetch(form.action, {method:'POST', body:data, headers:{'Accept':'application/json'}});
                 const result = await response.json();
                 if (!response.ok || !result.success) throw new Error(result.message || 'No fue posible procesar la solicitud.');
-                const row = form.closest('tr'); if (row) row.remove();
                 window.alert(result.message);
-            } catch (error) { window.alert(error.message); }
+                window.location.reload();
+            } catch (error) {
+                window.alert(error.message);
+            }
         });
     });
     if (!searchForm || !results || !selected) return;
