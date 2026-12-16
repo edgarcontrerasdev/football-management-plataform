@@ -19,6 +19,7 @@ class Equipo{
         $sql = "
             SELECT
                 e.id,
+                e.liga_id,
                 e.nombre AS equipo,
                 e.siglas,
                 e.escudo,
