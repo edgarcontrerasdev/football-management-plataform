@@ -1242,7 +1242,7 @@ class Liga
                 WHERE lt.id = :id
                   AND lt.liga_id = :liga_id
                   AND lt.estado = 'pendiente'
-                  AND t.estado NOT IN ('finalizada', 'cerrada')
+                  AND t.estado IN ('borrador', 'planeada', 'activa')
                 FOR UPDATE
             ");
             $consulta->execute([':id' => $ligaTemporadaId, ':liga_id' => $ligaId]);
@@ -1317,8 +1317,8 @@ class Liga
             if (!$ligaNombre || !$datosTemporada) {
                 throw new InvalidArgumentException('La liga o temporada no existe.');
             }
-            if (in_array($datosTemporada['estado'], ['finalizada', 'cerrada'], true)) {
-                throw new InvalidArgumentException('No se puede solicitar una vinculación para una temporada histórica.');
+            if (!in_array($datosTemporada['estado'], ['borrador', 'planeada', 'activa'], true)) {
+                throw new InvalidArgumentException('La temporada no está disponible para recibir solicitudes de vinculación.');
             }
 
             $existente = $this->pdo->prepare("
