@@ -899,6 +899,14 @@ class Liga
 
         $this->pdo->beginTransaction();
         try {
+            $ligaActiva = $this->pdo->prepare("
+                SELECT estado FROM tb_ligas WHERE id = :liga_id FOR UPDATE
+            ");
+            $ligaActiva->execute([':liga_id' => $ligaId]);
+            if ($ligaActiva->fetchColumn() !== 'activo') {
+                throw new InvalidArgumentException('La liga debe estar activa para inscribir equipos.');
+            }
+
             $equipo = $this->pdo->prepare("
                 SELECT nombre, liga_id
                 FROM tb_equipos
