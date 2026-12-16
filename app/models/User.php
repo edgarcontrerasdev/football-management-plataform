@@ -566,7 +566,9 @@ class User
                                   :organismo_id_nullcheck IS NULL
                                   AND NOT EXISTS (
                                       SELECT 1 FROM tb_liga_organismos lo_ind
-                                      WHERE lo_ind.liga_id = lt.liga_id AND lo_ind.estado = 'activo'
+                                      WHERE lo_ind.liga_id = lt.liga_id
+                                        AND lo_ind.estado = 'activo'
+                                        AND lo_ind.es_gestor = 1
                                   )
                               )
                               OR (
