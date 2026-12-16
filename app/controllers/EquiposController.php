@@ -478,9 +478,29 @@
             ];
 
             $toolbox = [
-                'create' => $rol === 'LIGA' ? 'index.php?page=equipos&action=create' : null,
+                'create' => in_array($rol, ['ADMIN', 'ORGANISMO', 'LIGA'], true)
+                    ? 'index.php?page=equipos&action=create'
+                    : null,
                 'filters' => $filtrosToolbox
             ];
+
+            $solicitudesAltaUrl = null;
+            $solicitudesAltaPendientes = 0;
+            if ($rol === 'LIGA') {
+                $ligaIds = $this->authorization->getScopedEntityIds('liga') ?? [];
+                if (count($ligaIds) === 1) {
+                    $ligaId = (int) $ligaIds[0];
+                    $stmtSolicitudes = $this->db->prepare("
+                        SELECT COUNT(*)
+                        FROM tb_solicitudes_alta_equipos s
+                        INNER JOIN tb_liga_temporadas lt ON lt.id = s.liga_temporada_id
+                        WHERE lt.liga_id = :liga_id AND s.estado = 'pendiente'
+                    ");
+                    $stmtSolicitudes->execute([':liga_id' => $ligaId]);
+                    $solicitudesAltaPendientes = (int) $stmtSolicitudes->fetchColumn();
+                    $solicitudesAltaUrl = 'index.php?page=equipos&action=solicitudesAlta';
+                }
+            }
 
             // 🔥 TABLA FINAL
             $tableData = TableService::make($equipos, 'equipos', [
@@ -501,7 +521,9 @@
                 'columns'   => $columns,
                 'rows'      => $rows,
                 'toolbox'   => $toolbox,
-                'pagination'=> $pagination
+                'pagination'=> $pagination,
+                'solicitudesAltaUrl' => $solicitudesAltaUrl,
+                'solicitudesAltaPendientes' => $solicitudesAltaPendientes
             ]);
         }
 
