@@ -483,13 +483,15 @@ class Temporada
             ");
             $stmt->execute([':id' => $temporadaId]);
             $temporada = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$temporada) {
+                throw new RuntimeException('La solicitud de temporada no existe.');
+            }
 
             $propietarioActual = $tipo === 'organismo'
                 ? (int) ($temporada['organismo_id'] ?? 0)
                 : (int) ($temporada['liga_propietaria_id'] ?? 0);
             if (
-                !$temporada
-                || $temporada['ambito_tipo'] !== $tipo
+                $temporada['ambito_tipo'] !== $tipo
                 || $propietarioActual !== $propietarioId
             ) {
                 throw new RuntimeException('La solicitud no existe o no corresponde a tu ámbito.');
