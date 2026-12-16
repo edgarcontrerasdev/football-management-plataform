@@ -105,9 +105,12 @@ class AjaxController
             FROM tb_equipos e
             INNER JOIN tb_liga_equipos le ON le.equipo_id = e.id
             INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+            INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
             INNER JOIN tb_ligas l ON l.id = lt.liga_id
             WHERE lt.liga_id = :liga_id
               AND lt.estado = 'activo'
+              AND t.estado = 'activa'
+              AND t.es_actual = 1
               AND le.estado_participacion = 'activo'
               AND l.estado = 'activo'
         ";
