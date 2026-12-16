@@ -915,8 +915,13 @@ class Liga
             if (
                 !$equipoRegistro
                 || ($estadoInicial === 'activo' && (int) $equipoRegistro['liga_id'] !== $ligaId)
+                || ($estadoInicial === 'pendiente' && empty($equipoRegistro['liga_id']))
             ) {
-                throw new InvalidArgumentException('La liga solo puede inscribir directamente equipos de su propiedad.');
+                throw new InvalidArgumentException(
+                    $estadoInicial === 'activo'
+                        ? 'La liga solo puede inscribir directamente equipos de su propiedad.'
+                        : 'La participación externa requiere un equipo con liga titular que pueda otorgar su consentimiento.'
+                );
             }
 
             // Bloquea simultáneamente la temporada y su autorización de liga.
