@@ -280,6 +280,9 @@ final class AfiliacionesController
         $participaciones = [];
         $rolesFuncionales = [];
         $pendientes = [];
+        $pendientesRevision = [];
+        $solicitudesPropias = [];
+        $tramitesPendientes = [];
 
         if (in_array($rol, ['LIGA', 'ORGANISMO'], true)) {
             $ligas = $this->ligasVisibles();
@@ -300,7 +303,62 @@ final class AfiliacionesController
                 ");
                 $stmt->execute($ligas);
                 $participaciones = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+                $stmtRevision = $this->db->prepare("
+                    SELECT au.id, au.equipo_id, au.liga_equipo_id, au.afiliado_id,
+                           au.created_at, a.nombres, a.apellido_paterno, a.apellido_materno,
+                           rf.nombre AS rol_funcional, e.nombre AS equipo,
+                           l.nombre AS liga, t.temporada
+                    FROM tb_autorizaciones_afiliacion_equipo au
+                    INNER JOIN tb_afiliados a ON a.id = au.afiliado_id
+                    INNER JOIN tb_roles_funcionales rf ON rf.id = au.rol_id
+                    INNER JOIN tb_liga_equipos le ON le.id = au.liga_equipo_id
+                    INNER JOIN tb_equipos e ON e.id = le.equipo_id
+                    INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                    INNER JOIN tb_ligas l ON l.id = lt.liga_id
+                    INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+                    WHERE au.estado = 'pendiente'
+                      AND au.rol_solicitante = 'EQUIPO'
+                      AND lt.liga_id IN ($marks)
+                      AND le.estado_participacion = 'activo'
+                      AND lt.estado = 'activo' AND t.estado = 'activa'
+                    ORDER BY au.created_at
+                ");
+                $stmtRevision->execute($ligas);
+                $pendientesRevision = $stmtRevision->fetchAll(PDO::FETCH_ASSOC);
+
+                $stmtTramites = $this->db->prepare("
+                    SELECT af.id AS afiliacion_id, af.liga_equipo_id, af.afiliado_id,
+                           af.estado_afiliacion, af.estado_tramite,
+                           a.nombres, a.apellido_paterno, a.apellido_materno,
+                           rf.nombre AS rol_funcional, e.nombre AS equipo,
+                           l.nombre AS liga, t.temporada, tr.id AS tramite_id
+                    FROM tb_afiliaciones af
+                    INNER JOIN (
+                        SELECT afiliacion_id, MAX(id) AS tramite_id
+                        FROM tb_tramites_afiliacion
+                        WHERE estado = 'en_proceso'
+                        GROUP BY afiliacion_id
+                    ) ult ON ult.afiliacion_id = af.id
+                    INNER JOIN tb_tramites_afiliacion tr ON tr.id = ult.tramite_id
+                    INNER JOIN tb_afiliados a ON a.id = af.afiliado_id
+                    INNER JOIN tb_roles_funcionales rf ON rf.id = af.rol_id
+                    INNER JOIN tb_liga_equipos le ON le.id = af.liga_equipo_id
+                    INNER JOIN tb_equipos e ON e.id = le.equipo_id
+                    INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                    INNER JOIN tb_ligas l ON l.id = lt.liga_id
+                    INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+                    WHERE af.estado_afiliacion = 'inactiva'
+                      AND af.estado_tramite = 'en_proceso'
+                      AND lt.liga_id IN ($marks)
+                      AND le.estado_participacion = 'activo'
+                      AND lt.estado = 'activo' AND t.estado = 'activa'
+                    ORDER BY tr.fecha_inicio, af.id
+                ");
+                $stmtTramites->execute($ligas);
+                $tramitesPendientes = $stmtTramites->fetchAll(PDO::FETCH_ASSOC);
             }
+
             $rolesFuncionales = $this->db->query("
                 SELECT id, nombre FROM tb_roles_funcionales
                 WHERE estado = 'activo' ORDER BY nombre
@@ -321,11 +379,60 @@ final class AfiliacionesController
                     INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
                     INNER JOIN tb_ligas l ON l.id = lt.liga_id
                     INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
-                    WHERE au.estado = 'pendiente' AND au.equipo_id IN ($marks)
+                    WHERE au.estado = 'pendiente'
+                      AND au.rol_solicitante IN ('LIGA', 'ORGANISMO')
+                      AND au.equipo_id IN ($marks)
                     ORDER BY au.created_at
                 ");
                 $stmt->execute($ids);
                 $pendientes = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+                $stmtPropias = $this->db->prepare("
+                    SELECT au.id, au.estado, au.motivo_respuesta, au.created_at,
+                           a.nombres, a.apellido_paterno, a.apellido_materno,
+                           rf.nombre AS rol_funcional, l.nombre AS liga,
+                           t.temporada, e.nombre AS equipo
+                    FROM tb_autorizaciones_afiliacion_equipo au
+                    INNER JOIN tb_afiliados a ON a.id = au.afiliado_id
+                    INNER JOIN tb_roles_funcionales rf ON rf.id = au.rol_id
+                    INNER JOIN tb_liga_equipos le ON le.id = au.liga_equipo_id
+                    INNER JOIN tb_equipos e ON e.id = le.equipo_id
+                    INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                    INNER JOIN tb_ligas l ON l.id = lt.liga_id
+                    INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+                    WHERE au.rol_solicitante = 'EQUIPO'
+                      AND au.equipo_id IN ($marks)
+                    ORDER BY au.created_at DESC
+                ");
+                $stmtPropias->execute($ids);
+                $solicitudesPropias = $stmtPropias->fetchAll(PDO::FETCH_ASSOC);
+
+                $stmtTramites = $this->db->prepare("
+                    SELECT af.id AS afiliacion_id, af.estado_afiliacion, af.estado_tramite,
+                           a.nombres, a.apellido_paterno, a.apellido_materno,
+                           rf.nombre AS rol_funcional, e.nombre AS equipo,
+                           l.nombre AS liga, t.temporada, tr.id AS tramite_id
+                    FROM tb_afiliaciones af
+                    INNER JOIN (
+                        SELECT afiliacion_id, MAX(id) AS tramite_id
+                        FROM tb_tramites_afiliacion
+                        WHERE estado = 'en_proceso'
+                        GROUP BY afiliacion_id
+                    ) ult ON ult.afiliacion_id = af.id
+                    INNER JOIN tb_tramites_afiliacion tr ON tr.id = ult.tramite_id
+                    INNER JOIN tb_afiliados a ON a.id = af.afiliado_id
+                    INNER JOIN tb_roles_funcionales rf ON rf.id = af.rol_id
+                    INNER JOIN tb_liga_equipos le ON le.id = af.liga_equipo_id
+                    INNER JOIN tb_equipos e ON e.id = le.equipo_id
+                    INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                    INNER JOIN tb_ligas l ON l.id = lt.liga_id
+                    INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+                    WHERE le.equipo_id IN ($marks)
+                      AND af.estado_tramite = 'en_proceso'
+                    ORDER BY tr.fecha_inicio, af.id
+                ");
+                $stmtTramites->execute($ids);
+                $tramitesPendientes = $stmtTramites->fetchAll(PDO::FETCH_ASSOC);
             }
         }
 
@@ -333,6 +440,9 @@ final class AfiliacionesController
             'participaciones' => $participaciones,
             'rolesFuncionales' => $rolesFuncionales,
             'pendientes' => $pendientes,
+            'pendientesRevision' => $pendientesRevision,
+            'solicitudesPropias' => $solicitudesPropias,
+            'tramitesPendientes' => $tramitesPendientes,
             'rolActual' => $rol
         ]);
     }
