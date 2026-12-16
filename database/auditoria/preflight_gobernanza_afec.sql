@@ -81,14 +81,16 @@ ORDER BY ambito_tipo, organismo_id, liga_propietaria_id, id;
 -- B3. Participaciones activas vinculadas a una liga-temporada o temporada
 -- que ya no esta activa. Se conservan; el resultado requiere revision.
 SELECT le.id AS liga_equipo_id, le.equipo_id,
-       lt.id AS liga_temporada_id, lt.liga_id, lt.estado AS estado_vinculo,
+       lt.id AS liga_temporada_id, lt.liga_id, l.estado AS estado_liga,
+       lt.estado AS estado_vinculo,
        t.id AS temporada_id, t.temporada, t.estado AS estado_temporada,
        le.estado_participacion
 FROM tb_liga_equipos le
 INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+INNER JOIN tb_ligas l ON l.id = lt.liga_id
 INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
 WHERE le.estado_participacion = 'activo'
-  AND (lt.estado <> 'activo' OR t.estado <> 'activa')
+  AND (l.estado <> 'activo' OR lt.estado <> 'activo' OR t.estado <> 'activa')
 ORDER BY t.id, lt.liga_id, le.equipo_id;
 
 -- B4. Afiliaciones activas o en tramite sobre participaciones que ya no estan
@@ -96,15 +98,17 @@ ORDER BY t.id, lt.liga_id, le.equipo_id;
 SELECT a.id AS afiliacion_id, a.afiliado_id, a.rol_id,
        a.estado_afiliacion, a.estado_tramite,
        le.id AS liga_equipo_id, le.estado_participacion,
-       lt.estado AS estado_vinculo, t.id AS temporada_id,
-       t.estado AS estado_temporada
+       lt.estado AS estado_vinculo, l.estado AS estado_liga,
+       t.id AS temporada_id, t.estado AS estado_temporada
 FROM tb_afiliaciones a
 INNER JOIN tb_liga_equipos le ON le.id = a.liga_equipo_id
 INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+INNER JOIN tb_ligas l ON l.id = lt.liga_id
 INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
 WHERE (a.estado_afiliacion = 'activa' OR a.estado_tramite = 'en_proceso')
   AND (le.estado_participacion <> 'activo'
        OR lt.estado <> 'activo'
+       OR l.estado <> 'activo'
        OR t.estado <> 'activa')
 ORDER BY a.afiliado_id, a.liga_equipo_id, a.rol_id, a.id;
 
