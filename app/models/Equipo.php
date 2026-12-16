@@ -512,6 +512,7 @@ class Equipo{
                 INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
                 WHERE lt.id = :liga_temporada_id
                   AND lt.estado = 'activo'
+                  AND l.estado = 'activo'
                   AND t.estado = 'activa'
                   AND t.es_actual = 1
                 FOR UPDATE
