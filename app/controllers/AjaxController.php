@@ -132,7 +132,7 @@ class AjaxController
         } elseif ($requestedOrganismoId === 0) {
             $sql .= " AND NOT EXISTS (
                 SELECT 1 FROM tb_liga_organismos lo
-                WHERE lo.liga_id = l.id AND lo.estado = 'activo'
+                WHERE lo.liga_id = l.id AND lo.estado = 'activo' AND lo.es_gestor = 1
             )";
         }
         $sql .= " ORDER BY e.nombre";
