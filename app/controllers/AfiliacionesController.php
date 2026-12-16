@@ -59,22 +59,15 @@ final class AfiliacionesController
             ")->fetchAll(PDO::FETCH_COLUMN));
         }
         if ($rol === 'LIGA') {
-            $ids = array_map('intval', $this->authorization->getScopedEntityIds('liga') ?? []);
-            if (!$ids) return [];
-            $marks = implode(',', array_fill(0, count($ids), '?'));
-            $stmt = $this->db->prepare("SELECT id FROM tb_ligas WHERE estado = 'activo' AND id IN ($marks)");
-            $stmt->execute($ids);
-            return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+            return array_map('intval', $this->authorization->getScopedEntityIds('liga') ?? []);
         }
         if ($rol === 'ORGANISMO') {
             $organismos = array_map('intval', $this->authorization->getScopedEntityIds('organismo') ?? []);
             if (!$organismos) return [];
             $marks = implode(',', array_fill(0, count($organismos), '?'));
             $stmt = $this->db->prepare("
-                SELECT DISTINCT lo.liga_id
-                FROM tb_liga_organismos lo
-                INNER JOIN tb_ligas l ON l.id = lo.liga_id AND l.estado = 'activo'
-                WHERE lo.organismo_id IN ($marks) AND lo.estado = 'activo' AND lo.es_gestor = 1
+                SELECT DISTINCT liga_id FROM tb_liga_organismos
+                WHERE organismo_id IN ($marks) AND estado = 'activo' AND es_gestor = 1
             ");
             $stmt->execute($organismos);
             return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
@@ -90,7 +83,6 @@ final class AfiliacionesController
                 INNER JOIN tb_ligas l ON l.id = lt.liga_id
                 INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
                 WHERE le.equipo_id IN ($marks)
-                  AND l.estado = 'activo'
                   AND le.estado_participacion = 'activo'
                   AND lt.estado = 'activo'
                   AND t.estado = 'activa'
