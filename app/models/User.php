@@ -455,6 +455,20 @@ class User
         return (int) $stmt->fetchColumn();
     }
 
+    public function contarAlcancesActivos(int $usuarioId): int
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT COUNT(*)
+            FROM tb_usuario_alcances
+            WHERE usuario_id = :usuario_id
+              AND estado = 'activo'
+              AND (fecha_inicio IS NULL OR fecha_inicio <= CURDATE())
+              AND (fecha_fin IS NULL OR fecha_fin >= CURDATE())
+        ");
+        $stmt->execute([':usuario_id' => $usuarioId]);
+        return (int) $stmt->fetchColumn();
+    }
+
     public function resolverAsignacion(
         int $alcanceId,
         int $usuarioId,
