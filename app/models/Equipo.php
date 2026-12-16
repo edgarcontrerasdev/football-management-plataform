@@ -414,9 +414,9 @@ class Equipo{
      * Plantilla oficial vigente: solo afiliaciones activas de participaciones
      * vinculadas a una temporada y liga actualmente activas.
      */
-    public function listarPlantillaOficial(int $equipoId): array
+    public function listarPlantillaOficial(int $equipoId, ?array $ligaIds = null): array
     {
-        $stmt = $this->pdo->prepare("
+        $sql = "
             SELECT af.id AS afiliacion_id, af.afiliado_id,
                    TRIM(CONCAT_WS(' ', a.nombres, a.apellido_paterno, a.apellido_materno)) AS nombre_completo,
                    rf.nombre AS rol_funcional, af.numero_afiliacion,
@@ -437,11 +437,29 @@ class Equipo{
               AND af.estado_afiliacion = 'activa'
               AND (af.fecha_fin IS NULL OR af.fecha_fin >= CURDATE())
               AND a.estado = 'activo'
-            ORDER BY rf.nombre, a.apellido_paterno, a.apellido_materno, a.nombres
-        ");
-        $stmt->execute([':equipo_id' => $equipoId]);
+        ";
+        $params = [':equipo_id' => $equipoId];
+
+        if ($ligaIds !== null) {
+            $ligaIds = array_values(array_unique(array_filter(array_map('intval', $ligaIds), static fn(int $id): bool => $id > 0)));
+            if (!$ligaIds) {
+                return [];
+            }
+            $marks = [];
+            foreach ($ligaIds as $i => $ligaId) {
+                $key = ':liga_roster_' . $i;
+                $marks[] = $key;
+                $params[$key] = $ligaId;
+            }
+            $sql .= " AND lt.liga_id IN (" . implode(',', $marks) . ")";
+        }
+
+        $sql .= " ORDER BY rf.nombre, a.apellido_paterno, a.apellido_materno, a.nombres";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
+
 
     /**
      * Registra la entidad base de un equipo.
