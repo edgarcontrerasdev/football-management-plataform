@@ -5,11 +5,13 @@
     unset($_SESSION['old'], $_SESSION['errors']);
 
     $action = $isEdit ? 'update' : 'store';
-    $title = $isEdit ? 'EDITAR TEMPORADA' : 'CREAR NUEVA TEMPORADA';
+    $title = $isEdit ? 'EDITAR TEMPORADA' : (!empty($esPropuestaAdmin) ? 'PROPONER NUEVA TEMPORADA' : 'CREAR NUEVA TEMPORADA');
 
     $helperText = $isEdit
         ? 'Modifica la información general de la temporada. El estado actual no cambiará.'
-        : 'Define el periodo de vigencia. La temporada se guardará inicialmente como Planeada.';
+        : (!empty($esPropuestaAdmin)
+            ? 'Selecciona el organismo o liga independiente. La temporada quedará pendiente hasta que su responsable la apruebe.'
+            : 'Define el periodo de vigencia. La temporada se guardará inicialmente como borrador para que tu ámbito la configure.');
 ?>
 
 <h3 class="users-title mb-1">
