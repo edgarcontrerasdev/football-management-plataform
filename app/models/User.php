@@ -31,7 +31,7 @@ class User
                     SELECT COALESCE(ua.organismo_id, CASE WHEN ua.tipo_entidad = 'organismo' THEN ua.entidad_id END)
                     FROM tb_usuario_alcances ua
                     WHERE ua.usuario_id = u.id
-                      AND ua.estado = 'activo'
+                      AND ua.estado IN ('activo', 'pendiente')
                     ORDER BY CASE ua.tipo_entidad WHEN 'organismo' THEN 0 WHEN 'liga' THEN 1 ELSE 2 END, ua.id DESC
                     LIMIT 1
                 ) AS organismo_id,
@@ -41,7 +41,7 @@ class User
                     INNER JOIN tb_organismos o
                         ON o.id = COALESCE(ua.organismo_id, CASE WHEN ua.tipo_entidad = 'organismo' THEN ua.entidad_id END)
                     WHERE ua.usuario_id = u.id
-                      AND ua.estado = 'activo'
+                      AND ua.estado IN ('activo', 'pendiente')
                     ORDER BY CASE ua.tipo_entidad WHEN 'organismo' THEN 0 WHEN 'liga' THEN 1 ELSE 2 END, ua.id DESC
                     LIMIT 1
                 ) AS organismo,
@@ -50,7 +50,7 @@ class User
                     FROM tb_usuario_alcances ua
                     WHERE ua.usuario_id = u.id
                       AND ua.tipo_entidad = 'liga'
-                      AND ua.estado = 'activo'
+                      AND ua.estado IN ('activo', 'pendiente')
                     ORDER BY ua.id DESC LIMIT 1
                 ) AS liga_id,
                 (
@@ -58,7 +58,7 @@ class User
                     FROM tb_usuario_alcances ua
                     WHERE ua.usuario_id = u.id
                       AND ua.tipo_entidad = 'equipo'
-                      AND ua.estado = 'activo'
+                      AND ua.estado IN ('activo', 'pendiente')
                     ORDER BY ua.id DESC LIMIT 1
                 ) AS equipo_id,
                 (
@@ -67,7 +67,7 @@ class User
                     INNER JOIN tb_ligas l ON l.id = ua.entidad_id
                     WHERE ua.usuario_id = u.id
                       AND ua.tipo_entidad = 'liga'
-                      AND ua.estado = 'activo'
+                      AND ua.estado IN ('activo', 'pendiente')
                     ORDER BY ua.id DESC LIMIT 1
                 ) AS liga,
                 (
@@ -76,7 +76,7 @@ class User
                     INNER JOIN tb_equipos e ON e.id = ua.entidad_id
                     WHERE ua.usuario_id = u.id
                       AND ua.tipo_entidad = 'equipo'
-                      AND ua.estado = 'activo'
+                      AND ua.estado IN ('activo', 'pendiente')
                     ORDER BY ua.id DESC LIMIT 1
                 ) AS equipo
             FROM tb_usuarios u
@@ -183,7 +183,7 @@ class User
                 WHERE ula.usuario_id = u.id
                   AND ula.tipo_entidad = 'liga'
                   AND ula.entidad_id = :liga_id
-                  AND ula.estado = 'activo'
+                  AND ula.estado IN ('activo', 'pendiente')
             )";
             $params[':liga_id'] = (int) $filtros['liga'];
         }
@@ -193,7 +193,7 @@ class User
                 SELECT 1 FROM tb_usuario_alcances uoa
                 WHERE uoa.usuario_id = u.id
                   AND uoa.organismo_id = :organismo_id
-                  AND uoa.estado = 'activo'
+                  AND uoa.estado IN ('activo', 'pendiente')
             )";
             $params[':organismo_id'] = (int) $filtros['organismo'];
         }
