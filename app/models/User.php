@@ -556,14 +556,14 @@ class User
                           AND t.es_actual = 1
                           AND (
                               (
-                                  :organismo_id_scope IS NULL
+                                  :organismo_id_nullcheck IS NULL
                                   AND NOT EXISTS (
                                       SELECT 1 FROM tb_liga_organismos lo_ind
                                       WHERE lo_ind.liga_id = lt.liga_id AND lo_ind.estado = 'activo'
                                   )
                               )
                               OR (
-                                  :organismo_id_scope IS NOT NULL
+                                  :organismo_id_notnull IS NOT NULL
                                   AND EXISTS (
                                       SELECT 1 FROM tb_liga_organismos lo
                                       WHERE lo.liga_id = lt.liga_id
@@ -576,7 +576,8 @@ class User
                     ");
                     $participacionStmt->execute([
                         ':equipo_id' => $entidadId,
-                        ':organismo_id_scope' => $organismoId,
+                        ':organismo_id_nullcheck' => $organismoId,
+                        ':organismo_id_notnull' => $organismoId,
                         ':organismo_id_vinculo' => $organismoId
                     ]);
                     if (!$participacionStmt->fetchColumn()) {
