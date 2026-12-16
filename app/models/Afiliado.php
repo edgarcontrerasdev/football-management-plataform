@@ -43,7 +43,7 @@ class Afiliado
     /**
      * Búsqueda nominal acotada; los resultados incluyen afiliaciones históricas.
      */
-    public function buscarPorNombre(string $termino, int $limite = 20, array $ligasVisibles = []): array
+    public function buscarPorNombre(string $termino, int $limite = 20, array $ligasVisibles = [], array $equiposVisibles = []): array
     {
         $termino = trim(preg_replace('/\\s+/', ' ', $termino));
         $ligasVisibles = array_values(array_unique(array_filter(array_map('intval', $ligasVisibles), static fn(int $id): bool => $id > 0)));
@@ -51,8 +51,13 @@ class Afiliado
             return [];
         }
 
+        $equiposVisibles = array_values(array_unique(array_filter(array_map('intval', $equiposVisibles), static fn(int $id): bool => $id > 0)));
         $limite = max(1, min($limite, 50));
         $marcadores = implode(',', array_fill(0, count($ligasVisibles), '?'));
+        $filtroEquipos = '';
+        if ($equiposVisibles) {
+            $filtroEquipos = ' AND le.equipo_id IN (' . implode(',', array_fill(0, count($equiposVisibles), '?')) . ')';
+        }
         $stmt = $this->pdo->prepare("
             SELECT a.id, a.nombres, a.apellido_paterno, a.apellido_materno, a.estado
             FROM tb_afiliados a
@@ -65,11 +70,12 @@ class Afiliado
                   INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
                   WHERE af.afiliado_id = a.id
                     AND lt.liga_id IN ($marcadores)
+                    {$filtroEquipos}
               )
             ORDER BY a.apellido_paterno, a.apellido_materno, a.nombres
             LIMIT {$limite}
         ");
-        $stmt->execute(array_merge(['%' . $termino . '%'], $ligasVisibles));
+        $stmt->execute(array_merge(['%' . $termino . '%'], $ligasVisibles, $equiposVisibles));
         $resultados = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         foreach ($resultados as &$afiliado) {
@@ -150,7 +156,7 @@ class Afiliado
     public function obtenerHistorialAfiliaciones(int $afiliadoId): array
     {
         $stmt = $this->pdo->prepare("
-            SELECT af.id AS afiliacion_id, lt.liga_id, af.estado_afiliacion, af.estado_tramite,
+            SELECT af.id AS afiliacion_id, le.equipo_id, lt.liga_id, af.estado_afiliacion, af.estado_tramite,
                    af.numero_afiliacion, af.fecha_inicio, af.fecha_fin,
                    rf.nombre AS rol_funcional,
                    e.nombre AS equipo, l.nombre AS liga,
