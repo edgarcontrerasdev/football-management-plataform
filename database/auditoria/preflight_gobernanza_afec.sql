@@ -145,6 +145,17 @@ GROUP BY le.equipo_id
 HAVING COUNT(DISTINCT lt.liga_id) > 1
 ORDER BY le.equipo_id;
 
+-- B9. Asignaciones de usuario pendientes o rechazadas. Esta consulta requiere
+-- ejecutar previamente 20261216_asignaciones_usuarios_aceptacion.sql.
+SELECT ua.id, ua.usuario_id, u.usuario,
+       ua.tipo_entidad, ua.entidad_id, ua.estado,
+       ua.usuario_asignador_id, ua.usuario_respuesta_id,
+       ua.created_at, ua.fecha_respuesta, ua.motivo_respuesta
+FROM tb_usuario_alcances ua
+INNER JOIN tb_usuarios u ON u.id = ua.usuario_id
+WHERE ua.estado IN ('pendiente', 'rechazado', 'revocado')
+ORDER BY ua.created_at DESC, ua.id DESC;
+
 -- ============================================================================
 -- FIN. Cualquier resultado debe documentarse y resolverse antes de crear
 -- restricciones unicas adicionales o habilitar cambios sobre datos historicos.
