@@ -755,6 +755,38 @@ class Equipo{
                 ':solicitud_id' => $solicitudId
             ]);
 
+            // Notifica también al usuario que inició la solicitud con el resultado.
+            $avisoSolicitante = $this->pdo->prepare("
+                INSERT INTO tb_comunicaciones
+                    (organismo_id, tipo, origen_modulo, origen_entidad, origen_entidad_id,
+                     asunto, mensaje, prioridad, requiere_atencion, estado, usuario_emisor_id)
+                VALUES
+                    (:organismo_id, 'respuesta_alta_equipo', 'equipos',
+                     'solicitud_alta_equipo_respuesta', :solicitud_id,
+                     'Resultado de solicitud de alta de equipo', :mensaje,
+                     'normal', 0, 'pendiente', :usuario_emisor_id)
+            ");
+            $mensajeSolicitante = $decision === 'aprobar'
+                ? 'La liga aprobó el alta de ' . $solicitud['equipo_nombre'] . '. El equipo ya pertenece a la liga y quedó activo en la temporada ' . $solicitud['temporada'] . '.'
+                : 'La liga rechazó el alta de ' . $solicitud['equipo_nombre'] . '.' . ($motivo ? ' Motivo: ' . trim($motivo) : '');
+            $avisoSolicitante->execute([
+                ':organismo_id' => $solicitud['organismo_id'] !== null ? (int) $solicitud['organismo_id'] : null,
+                ':solicitud_id' => $solicitudId,
+                ':mensaje' => $mensajeSolicitante,
+                ':usuario_emisor_id' => $usuarioId
+            ]);
+            $avisoId = (int) $this->pdo->lastInsertId();
+
+            $destinatarioSolicitante = $this->pdo->prepare("
+                INSERT INTO tb_comunicacion_destinatarios
+                    (comunicacion_id, tipo_destinatario, usuario_id, fecha_envio, estado)
+                VALUES (:comunicacion_id, 'usuario', :usuario_id, NOW(), 'pendiente')
+            ");
+            $destinatarioSolicitante->execute([
+                ':comunicacion_id' => $avisoId,
+                ':usuario_id' => (int) $solicitud['usuario_solicitante_id']
+            ]);
+
             $this->pdo->commit();
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
