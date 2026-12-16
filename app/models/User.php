@@ -455,17 +455,23 @@ class User
         return (int) $stmt->fetchColumn();
     }
 
-    public function contarAlcancesActivos(int $usuarioId): int
+    public function contarAlcancesActivos(int $usuarioId, ?string $tipoEntidad = null): int
     {
-        $stmt = $this->pdo->prepare("
+        $sql = "
             SELECT COUNT(*)
             FROM tb_usuario_alcances
             WHERE usuario_id = :usuario_id
               AND estado = 'activo'
               AND (fecha_inicio IS NULL OR fecha_inicio <= CURDATE())
               AND (fecha_fin IS NULL OR fecha_fin >= CURDATE())
-        ");
-        $stmt->execute([':usuario_id' => $usuarioId]);
+        ";
+        $params = [':usuario_id' => $usuarioId];
+        if ($tipoEntidad !== null) {
+            $sql .= " AND tipo_entidad = :tipo_entidad";
+            $params[':tipo_entidad'] = $tipoEntidad;
+        }
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
         return (int) $stmt->fetchColumn();
     }
 
