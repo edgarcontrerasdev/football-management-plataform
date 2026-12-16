@@ -69,6 +69,7 @@ class TorneosController{
         $stmt = $this->db->prepare("
             SELECT lt.id
             FROM tb_liga_temporadas lt
+            INNER JOIN tb_ligas l ON l.id = lt.liga_id
             INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
             WHERE lt.temporada_id = :temporada_id
               AND lt.liga_id = :liga_id
