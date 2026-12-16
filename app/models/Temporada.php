@@ -515,7 +515,7 @@ class Temporada
                         WHERE l.id = :id AND l.estado = 'activo'
                           AND NOT EXISTS (
                               SELECT 1 FROM tb_liga_organismos lo
-                              WHERE lo.liga_id = l.id AND lo.estado = 'activo'
+                              WHERE lo.liga_id = l.id AND lo.estado = 'activo' AND lo.es_gestor = 1
                           )
                         FOR UPDATE
                     ");
