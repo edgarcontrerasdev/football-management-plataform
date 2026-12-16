@@ -292,47 +292,236 @@ class User
 
     private function replaceScopes(int $userId, array $data): void
     {
+        $actorId = !empty($data['usuario_asignador_id']) ? (int) $data['usuario_asignador_id'] : null;
+
+        // Una reasignacion no borra el historial ni conserva permisos anteriores
+        // mientras el nuevo responsable no acepte el alcance propuesto.
         $this->pdo->prepare("
             UPDATE tb_usuario_alcances
-            SET estado = 'inactivo', fecha_fin = COALESCE(fecha_fin, CURDATE())
+            SET estado = 'inactivo',
+                fecha_fin = COALESCE(fecha_fin, CURDATE())
             WHERE usuario_id = :usuario_id
               AND tipo_entidad IN ('organismo', 'liga', 'equipo')
               AND estado = 'activo'
         ")->execute([':usuario_id' => $userId]);
 
+        $this->pdo->prepare("
+            UPDATE tb_usuario_alcances
+            SET estado = 'revocado',
+                fecha_respuesta = COALESCE(fecha_respuesta, NOW()),
+                motivo_respuesta = COALESCE(motivo_respuesta, 'Asignacion sustituida por una nueva propuesta.')
+            WHERE usuario_id = :usuario_id
+              AND tipo_entidad IN ('organismo', 'liga', 'equipo')
+              AND estado = 'pendiente'
+        ")->execute([':usuario_id' => $userId]);
+
         $insert = $this->pdo->prepare("
             INSERT INTO tb_usuario_alcances
-                (usuario_id, organismo_id, tipo_entidad, entidad_id, estado, fecha_inicio)
-            VALUES (:usuario_id, :organismo_id, :tipo_entidad, :entidad_id, 'activo', CURDATE())
+                (usuario_id, usuario_asignador_id, organismo_id, tipo_entidad,
+                 entidad_id, estado, fecha_inicio)
+            VALUES (:usuario_id, :asignador_id, :organismo_id, :tipo_entidad,
+                    :entidad_id, 'pendiente', NULL)
         ");
 
         $organismoId = !empty($data['organismo_id']) ? (int) $data['organismo_id'] : null;
+        $asignaciones = [];
 
         if ($organismoId && !empty($data['organismo_scope'])) {
-            $insert->execute([
-                ':usuario_id' => $userId,
-                ':organismo_id' => $organismoId,
-                ':tipo_entidad' => 'organismo',
-                ':entidad_id' => $organismoId
-            ]);
+            $asignaciones[] = ['organismo', $organismoId, $organismoId];
         }
-
         if (!empty($data['liga_id'])) {
-            $insert->execute([
-                ':usuario_id' => $userId,
-                ':organismo_id' => $organismoId,
-                ':tipo_entidad' => 'liga',
-                ':entidad_id' => (int) $data['liga_id']
-            ]);
+            $asignaciones[] = ['liga', (int) $data['liga_id'], $organismoId];
+        }
+        if (!empty($data['equipo_id'])) {
+            $asignaciones[] = ['equipo', (int) $data['equipo_id'], $organismoId];
         }
 
-        if (!empty($data['equipo_id'])) {
+        foreach ($asignaciones as [$tipo, $entidadId, $orgId]) {
             $insert->execute([
                 ':usuario_id' => $userId,
-                ':organismo_id' => $organismoId,
-                ':tipo_entidad' => 'equipo',
-                ':entidad_id' => (int) $data['equipo_id']
+                ':asignador_id' => $actorId,
+                ':organismo_id' => $orgId,
+                ':tipo_entidad' => $tipo,
+                ':entidad_id' => $entidadId
             ]);
+            $alcanceId = (int) $this->pdo->lastInsertId();
+            $this->crearNotificacionAsignacion($userId, $alcanceId, $tipo, $entidadId, $actorId);
+        }
+    }
+
+    private function crearNotificacionAsignacion(
+        int $usuarioDestino,
+        int $alcanceId,
+        string $tipoEntidad,
+        int $entidadId,
+        ?int $usuarioEmisor
+    ): void {
+        $entidad = match ($tipoEntidad) {
+            'organismo' => 'organismo',
+            'liga' => 'liga',
+            'equipo' => 'equipo',
+            default => 'entidad'
+        };
+
+        $stmtNombre = match ($tipoEntidad) {
+            'organismo' => $this->pdo->prepare("SELECT nombre FROM tb_organismos WHERE id = :id"),
+            'liga' => $this->pdo->prepare("SELECT nombre FROM tb_ligas WHERE id = :id"),
+            'equipo' => $this->pdo->prepare("SELECT nombre FROM tb_equipos WHERE id = :id"),
+            default => null
+        };
+        $nombre = $entidad;
+        if ($stmtNombre) {
+            $stmtNombre->execute([':id' => $entidadId]);
+            $nombre = (string) ($stmtNombre->fetchColumn() ?: $entidad);
+        }
+
+        $comunicacion = $this->pdo->prepare("
+            INSERT INTO tb_comunicaciones
+                (tipo, origen_modulo, origen_entidad, origen_entidad_id,
+                 asunto, mensaje, prioridad, requiere_atencion, estado, usuario_emisor_id)
+            VALUES
+                ('asignacion_usuario', 'usuarios', 'usuario_alcance', :alcance_id,
+                 :asunto, :mensaje, 'normal', 1, 'pendiente', :emisor_id)
+        ");
+        $comunicacion->execute([
+            ':alcance_id' => $alcanceId,
+            ':asunto' => 'Nueva asignación de acceso',
+            ':mensaje' => 'Se te ha propuesto una asignación para administrar el ' . $entidad . ' ' . $nombre . '. Debes aceptarla o rechazarla para definir el acceso.',
+            ':emisor_id' => $usuarioEmisor
+        ]);
+        $comunicacionId = (int) $this->pdo->lastInsertId();
+
+        $destinatario = $this->pdo->prepare("
+            INSERT INTO tb_comunicacion_destinatarios
+                (comunicacion_id, tipo_destinatario, usuario_id, fecha_envio, estado)
+            VALUES (:comunicacion_id, 'usuario', :usuario_id, NOW(), 'pendiente')
+        ");
+        $destinatario->execute([
+            ':comunicacion_id' => $comunicacionId,
+            ':usuario_id' => $usuarioDestino
+        ]);
+    }
+
+    public function listarAsignacionesPendientes(int $usuarioId): array
+    {
+        $sql = "
+            SELECT ua.id, ua.tipo_entidad, ua.entidad_id, ua.organismo_id,
+                   ua.created_at, ua.usuario_asignador_id,
+                   em.usuario AS usuario_asignador,
+                   CASE ua.tipo_entidad
+                       WHEN 'organismo' THEN o.nombre
+                       WHEN 'liga' THEN l.nombre
+                       WHEN 'equipo' THEN e.nombre
+                       ELSE 'Entidad'
+                   END AS entidad_nombre,
+                   org.nombre AS organismo_nombre,
+                   c.asunto, c.mensaje
+            FROM tb_usuario_alcances ua
+            LEFT JOIN tb_usuarios em ON em.id = ua.usuario_asignador_id
+            LEFT JOIN tb_organismos o
+                ON ua.tipo_entidad = 'organismo' AND o.id = ua.entidad_id
+            LEFT JOIN tb_ligas l
+                ON ua.tipo_entidad = 'liga' AND l.id = ua.entidad_id
+            LEFT JOIN tb_equipos e
+                ON ua.tipo_entidad = 'equipo' AND e.id = ua.entidad_id
+            LEFT JOIN tb_organismos org ON org.id = ua.organismo_id
+            LEFT JOIN tb_comunicaciones c
+                ON c.origen_modulo = 'usuarios'
+               AND c.origen_entidad = 'usuario_alcance'
+               AND c.origen_entidad_id = ua.id
+            WHERE ua.usuario_id = :usuario_id
+              AND ua.estado = 'pendiente'
+            ORDER BY ua.created_at DESC, ua.id DESC
+        ";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([':usuario_id' => $usuarioId]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function contarAsignacionesPendientes(int $usuarioId): int
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT COUNT(*)
+            FROM tb_usuario_alcances
+            WHERE usuario_id = :usuario_id AND estado = 'pendiente'
+        ");
+        $stmt->execute([':usuario_id' => $usuarioId]);
+        return (int) $stmt->fetchColumn();
+    }
+
+    public function resolverAsignacion(
+        int $alcanceId,
+        int $usuarioId,
+        string $decision,
+        ?string $motivo = null
+    ): bool {
+        if (!in_array($decision, ['aceptar', 'rechazar'], true)) {
+            throw new InvalidArgumentException('La decisión de asignación no es válida.');
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $stmt = $this->pdo->prepare("
+                SELECT id, usuario_id, tipo_entidad, entidad_id, estado
+                FROM tb_usuario_alcances
+                WHERE id = :id
+                FOR UPDATE
+            ");
+            $stmt->execute([':id' => $alcanceId]);
+            $alcance = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$alcance || (int) $alcance['usuario_id'] !== $usuarioId) {
+                throw new RuntimeException('La asignación no existe o no te corresponde.');
+            }
+            if ($alcance['estado'] !== 'pendiente') {
+                throw new RuntimeException('Esta asignación ya fue atendida.');
+            }
+
+            $nuevoEstado = $decision === 'aceptar' ? 'activo' : 'rechazado';
+            $update = $this->pdo->prepare("
+                UPDATE tb_usuario_alcances
+                SET estado = :estado,
+                    fecha_inicio = CASE WHEN :aceptada = 1 THEN COALESCE(fecha_inicio, CURDATE()) ELSE fecha_inicio END,
+                    fecha_respuesta = NOW(),
+                    usuario_respuesta_id = :usuario_respuesta_id,
+                    motivo_respuesta = :motivo
+                WHERE id = :id AND estado = 'pendiente'
+            ");
+            $update->execute([
+                ':estado' => $nuevoEstado,
+                ':aceptada' => $decision === 'aceptar' ? 1 : 0,
+                ':usuario_respuesta_id' => $usuarioId,
+                ':motivo' => $motivo !== null && trim($motivo) !== '' ? trim($motivo) : null,
+                ':id' => $alcanceId
+            ]);
+
+            $respuesta = $this->pdo->prepare("
+                UPDATE tb_comunicacion_destinatarios cd
+                INNER JOIN tb_comunicaciones c ON c.id = cd.comunicacion_id
+                SET cd.estado = 'atendida',
+                    cd.fecha_atencion = NOW(),
+                    cd.observaciones = :observaciones,
+                    c.estado = 'atendida'
+                WHERE c.origen_modulo = 'usuarios'
+                  AND c.origen_entidad = 'usuario_alcance'
+                  AND c.origen_entidad_id = :alcance_id
+                  AND cd.usuario_id = :usuario_id
+            ");
+            $respuesta->execute([
+                ':observaciones' => $decision === 'aceptar'
+                    ? 'Asignación aceptada por el usuario designado.'
+                    : ('Asignación rechazada por el usuario designado.' . ($motivo ? ' Motivo: ' . trim($motivo) : '')),
+                ':alcance_id' => $alcanceId,
+                ':usuario_id' => $usuarioId
+            ]);
+
+            $this->pdo->commit();
+            return true;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
         }
     }
 
