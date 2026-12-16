@@ -557,6 +557,7 @@
 
             $clubes = $this->equipoModel->obtenerClubes((int) $id);
             $participaciones = $this->equipoModel->obtenerParticipacionesLigas((int) $id);
+            $plantilla = $this->equipoModel->listarPlantillaOficial((int) $id);
 
             $ligasUsuario = Auth::role() === 'LIGA'
                 ? ($this->authorization->getScopedEntityIds('liga') ?? [])
@@ -569,6 +570,7 @@
                 'equipo' => $equipo,
                 'clubes' => $clubes,
                 'participaciones' => $participaciones,
+                'plantilla' => $plantilla,
                 'puedeEditar' => $puedeEditar
             ]);
            
@@ -713,6 +715,7 @@
             $equipoId = (int) $ids[0];
             $this->exigirAccesoEquipo($equipoId);
             $equipo = $this->equipoModel->getById($equipoId);
+            $plantilla = $equipo ? $this->equipoModel->listarPlantillaOficial($equipoId) : [];
 
             if (!$equipo) {
                 http_response_code(404);
