@@ -879,6 +879,7 @@ class Equipo{
                   AND le.estado_participacion = 'pendiente'
                   AND lt.estado = 'activo'
                   AND t.estado = 'activa'
+                  AND t.es_actual = 1
                 FOR UPDATE
             ");
             $consulta->execute([
