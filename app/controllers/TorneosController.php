@@ -808,6 +808,7 @@ class TorneosController{
             $bloqueoTorneo = $this->db->prepare("
                 SELECT tor.estado,
                        temp.estado AS estado_temporada,
+                       temp.es_actual,
                        lt.estado AS estado_vinculacion
                 FROM tb_torneos tor
                 INNER JOIN tb_liga_temporadas lt ON lt.id = tor.liga_temporada_id
@@ -821,6 +822,7 @@ class TorneosController{
             if ($estadoTorneo === ''
                 || in_array($estadoTorneo, ['finalizado', 'cancelado'], true)
                 || ($vigenciaTorneo['estado_temporada'] ?? '') !== 'activa'
+                || (int) ($vigenciaTorneo['es_actual'] ?? 0) !== 1
                 || ($vigenciaTorneo['estado_vinculacion'] ?? '') !== 'activo') {
                 $this->db->rollBack();
                 http_response_code(409);
