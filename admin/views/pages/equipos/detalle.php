@@ -11,6 +11,11 @@ $escudoRuta = ASSETS . '/img/equipos/' . rawurlencode($escudoNombre);
         </div>
 
         <div class="d-flex flex-wrap gap-2">
+            <?php if (!empty($puedeAsignarUsuario) && !empty($equipo['liga_id'])): ?>
+                <a href="index.php?page=users&action=create&rol=EQUIPO&liga_id=<?= (int) $equipo['liga_id'] ?>&equipo_id=<?= (int) $equipo['id'] ?>" class="btn btn-outline-primary">
+                    <i class="bi bi-person-plus me-1"></i>Asignar responsable
+                </a>
+            <?php endif; ?>
             <?php if (!empty($puedeEditar) && !empty($equipo)): ?>
                 <a href="index.php?page=equipos&action=editar&id=<?= (int) $equipo['id'] ?>" class="btn btn-primary">
                     <i class="bi bi-pencil-square me-1"></i>Editar equipo
