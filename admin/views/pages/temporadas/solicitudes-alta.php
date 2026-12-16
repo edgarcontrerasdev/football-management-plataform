@@ -14,6 +14,11 @@ $escape = static fn($value): string => htmlspecialchars((string) ($value ?? ''),
 <?php if (!empty($solicitudes)): ?>
     <div class="row g-3">
         <?php foreach ($solicitudes as $solicitud): ?>
+            <?php
+                $propietarioActivo = $solicitud['ambito_tipo'] === 'organismo'
+                    ? ($solicitud['organismo_estado'] ?? '') === 'activo'
+                    : ($solicitud['liga_estado'] ?? '') === 'activo';
+            ?>
             <div class="col-12">
                 <article class="card border-0 shadow-sm">
                     <div class="card-body p-4">
@@ -45,14 +50,18 @@ $escape = static fn($value): string => htmlspecialchars((string) ($value ?? ''),
                         <p class="small text-muted mb-3">Solicitada por: <?= $escape($solicitud['solicitante'] ?? 'Administrador de plataforma') ?></p>
 
                         <div class="border-top pt-3 d-flex flex-wrap gap-2 align-items-start">
-                            <form method="POST" action="index.php?page=temporadas&action=resolverSolicitudAltaTemporada" class="m-0">
-                                <input type="hidden" name="_csrf_token" value="<?= $escape(Auth::csrfToken()) ?>">
-                                <input type="hidden" name="temporada_id" value="<?= (int) $solicitud['id'] ?>">
-                                <input type="hidden" name="decision" value="aprobar">
-                                <button type="submit" class="btn btn-primary">
-                                    <i class="bi bi-check-circle me-1"></i>Aprobar creación
-                                </button>
-                            </form>
+                            <?php if ($propietarioActivo): ?>
+                                <form method="POST" action="index.php?page=temporadas&action=resolverSolicitudAltaTemporada" class="m-0">
+                                    <input type="hidden" name="_csrf_token" value="<?= $escape(Auth::csrfToken()) ?>">
+                                    <input type="hidden" name="temporada_id" value="<?= (int) $solicitud['id'] ?>">
+                                    <input type="hidden" name="decision" value="aprobar">
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="bi bi-check-circle me-1"></i>Aprobar creación
+                                    </button>
+                                </form>
+                            <?php else: ?>
+                                <div class="alert alert-warning py-2 mb-0">El propietario está inactivo. Esta solicitud solo puede rechazarse.</div>
+                            <?php endif; ?>
                             <form method="POST" action="index.php?page=temporadas&action=resolverSolicitudAltaTemporada" class="d-flex flex-wrap gap-2">
                                 <input type="hidden" name="_csrf_token" value="<?= $escape(Auth::csrfToken()) ?>">
                                 <input type="hidden" name="temporada_id" value="<?= (int) $solicitud['id'] ?>">
