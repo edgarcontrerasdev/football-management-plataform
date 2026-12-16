@@ -557,7 +557,10 @@
 
             $clubes = $this->equipoModel->obtenerClubes((int) $id);
             $participaciones = $this->equipoModel->obtenerParticipacionesLigas((int) $id);
-            $plantilla = $this->equipoModel->listarPlantillaOficial((int) $id);
+            $ligasPlantilla = in_array(Auth::role(), ['ORGANISMO', 'LIGA'], true)
+                ? array_map('intval', array_keys($this->ligasDisponiblesParaFiltro()))
+                : null;
+            $plantilla = $this->equipoModel->listarPlantillaOficial((int) $id, $ligasPlantilla);
 
             $ligasUsuario = Auth::role() === 'LIGA'
                 ? ($this->authorization->getScopedEntityIds('liga') ?? [])
