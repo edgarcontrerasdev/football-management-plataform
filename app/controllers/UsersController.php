@@ -145,7 +145,9 @@ class UsersController
                     lo.id IS NOT NULL
                     OR NOT EXISTS (
                         SELECT 1 FROM tb_liga_organismos lo_any
-                        WHERE lo_any.liga_id = l.id AND lo_any.estado = 'activo'
+                        WHERE lo_any.liga_id = l.id
+                          AND lo_any.estado = 'activo'
+                          AND lo_any.es_gestor = 1
                     )
                 )";
             $params = [];
@@ -271,7 +273,9 @@ class UsersController
                   AND l.estado = 'activo'
                   AND NOT EXISTS (
                       SELECT 1 FROM tb_liga_organismos lo
-                      WHERE lo.liga_id = l.id AND lo.estado = 'activo'
+                      WHERE lo.liga_id = l.id
+                        AND lo.estado = 'activo'
+                        AND lo.es_gestor = 1
                   )
             ");
             $ligaCheck->execute([':liga_id' => $ligaId]);
