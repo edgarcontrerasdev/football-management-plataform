@@ -182,12 +182,15 @@ class UsersController
             FROM tb_equipos e
             INNER JOIN tb_liga_equipos le ON le.equipo_id = e.id
             INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+            INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
             INNER JOIN tb_ligas l ON l.id = lt.liga_id
             " . ($this->isPlatformAdmin()
                 ? "LEFT JOIN tb_liga_organismos lo ON lo.liga_id = l.id AND lo.estado = 'activo' AND lo.es_gestor = 1"
                 : "INNER JOIN tb_liga_organismos lo ON lo.liga_id = l.id AND lo.estado = 'activo' AND lo.es_gestor = 1") . "
             WHERE le.estado_participacion = 'activo'
               AND lt.estado = 'activo'
+              AND t.estado = 'activa'
+              AND t.es_actual = 1
               AND l.estado = 'activo'
               " . ($this->isPlatformAdmin()
                     ? "AND (lo.id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM tb_liga_organismos lo_any WHERE lo_any.liga_id = l.id AND lo_any.estado = 'activo'))"
@@ -301,8 +304,15 @@ class UsersController
                       AND le.equipo_id = :equipo_id
                       AND lo.organismo_id = :organismo_id
                       AND lo.estado = 'activo'
+                      AND lo.es_gestor = 1
                       AND le.estado_participacion = 'activo'
                       AND lt.estado = 'activo'
+                      AND EXISTS (
+                          SELECT 1 FROM tb_temporadas t
+                          WHERE t.id = lt.temporada_id
+                            AND t.estado = 'activa'
+                            AND t.es_actual = 1
+                      )
                 ");
                 $teamCheck->execute([
                     ':liga_id' => $ligaId,
@@ -314,13 +324,16 @@ class UsersController
                     SELECT COUNT(*)
                     FROM tb_liga_equipos le
                     INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                    INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
                     WHERE lt.liga_id = :liga_id
                       AND le.equipo_id = :equipo_id
                       AND le.estado_participacion = 'activo'
                       AND lt.estado = 'activo'
+                      AND t.estado = 'activa'
+                      AND t.es_actual = 1
                       AND NOT EXISTS (
                           SELECT 1 FROM tb_liga_organismos lo
-                          WHERE lo.liga_id = lt.liga_id AND lo.estado = 'activo'
+                          WHERE lo.liga_id = lt.liga_id AND lo.estado = 'activo' AND lo.es_gestor = 1
                       )
                 ");
                 $teamCheck->execute([
