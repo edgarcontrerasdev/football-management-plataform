@@ -74,6 +74,7 @@ class TorneosController{
               AND lt.liga_id = :liga_id
               AND lt.estado = 'activo'
               AND t.estado = 'activa'
+              AND t.es_actual = 1
             LIMIT 1
         ");
         $stmt->execute([
@@ -112,7 +113,7 @@ class TorneosController{
             $motivoBloqueo = 'El torneo está finalizado o cancelado y su historial ya no puede modificarse.';
         } else {
             $vigencia = $this->db->prepare("
-                SELECT t.estado AS estado_temporada, lt.estado AS estado_vinculacion
+                SELECT t.estado AS estado_temporada, t.es_actual, lt.estado AS estado_vinculacion
                 FROM tb_torneos tor
                 INNER JOIN tb_liga_temporadas lt ON lt.id = tor.liga_temporada_id
                 INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
@@ -295,6 +296,7 @@ class TorneosController{
                 WHERE lt.liga_id IN (" . implode(',', $holders) . ")
                   AND lt.estado = 'activo'
                   AND t.estado = 'activa'
+              AND t.es_actual = 1
                 ORDER BY t.fecha_inicio DESC
             ");
             $stmt->execute($params);
@@ -389,7 +391,8 @@ class TorneosController{
         $estadosVigencia = $vigenciaTorneo->fetch(PDO::FETCH_ASSOC) ?: [];
         $esHistorico = in_array(strtolower((string) ($torneo['estado'] ?? '')), ['finalizado', 'cancelado'], true)
             || ($estadosVigencia['estado_temporada'] ?? '') !== 'activa'
-            || ($estadosVigencia['estado_vinculacion'] ?? '') !== 'activo';
+            || ($estadosVigencia['estado_vinculacion'] ?? '') !== 'activo'
+            || (int) ($estadosVigencia['es_actual'] ?? 0) !== 1;
         $puedeGestionar = $this->puedeGestionarLiga($idLigaTorneo) && !$esHistorico;
 
          /**
