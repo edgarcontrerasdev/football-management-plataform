@@ -973,37 +973,139 @@
         // Vista para crear equipo como entidad independiente.
         public function create()
         {
-            $ligaId = $this->exigirCreacionEquipo();
-            if ($ligaId !== null && $this->temporadaActivaParaLiga($ligaId) === null) {
-                http_response_code(409);
-                view('pages.equipos.create.php', [
-                    'error' => 'Tu liga todavía no tiene una temporada actual vinculada y activa. Solicita al organismo que la habilite antes de registrar equipos.',
-                    'success' => false
-                ]);
+            $rol = Auth::role();
+            $ligaId = null;
+            $ligasDisponibles = [];
+
+            if ($rol === 'LIGA') {
+                $ligaIds = $this->authorization->getScopedEntityIds('liga') ?? [];
+                if (count($ligaIds) !== 1) {
+                    http_response_code(403);
+                    view('403.php');
+                    return;
+                }
+                $ligaId = (int) $ligaIds[0];
+                if ($this->ligaTemporadaActivaParaLiga($ligaId) === null) {
+                    http_response_code(409);
+                    view('pages.equipos.create.php', [
+                        'error' => 'Tu liga todavía no tiene una temporada actual activa. Solicita al organismo que la habilite antes de registrar equipos.',
+                        'success' => false,
+                        'requiereLiga' => false,
+                        'ligasDisponibles' => []
+                    ]);
+                    return;
+                }
+            } elseif (in_array($rol, ['ADMIN', 'ORGANISMO'], true)) {
+                $ligasDisponibles = $this->ligasParaSolicitudAlta();
+                if (!$ligasDisponibles) {
+                    http_response_code(409);
+                    view('pages.equipos.create.php', [
+                        'error' => 'No hay ligas activas disponibles dentro de tu ámbito para solicitar el alta de un equipo.',
+                        'success' => false,
+                        'requiereLiga' => true,
+                        'ligasDisponibles' => []
+                    ]);
+                    return;
+                }
+            } else {
+                http_response_code(403);
+                view('403.php');
                 return;
             }
-            $error = $_SESSION['equipo_error'] ?? null;
-            unset($_SESSION['equipo_error']);
 
+            $error = $_SESSION['equipo_error'] ?? null;
+            $old = $_SESSION['equipo_old'] ?? [];
+            unset($_SESSION['equipo_error'], $_SESSION['equipo_old']);
             $success = isset($_GET['created']) && $_GET['created'] === '1';
 
             view('pages.equipos.create.php', [
                 'error' => $error,
-                'success' => $success
+                'old' => $old,
+                'success' => $success,
+                'requiereLiga' => $rol !== 'LIGA',
+                'ligasDisponibles' => $ligasDisponibles,
+                'ligaId' => $ligaId
             ]);
         }
 
-        // Registrar la entidad base del equipo y su escudo opcional.
+        // LIGA registra directamente sus equipos; ADMIN y ORGANISMO solicitan
+        // el alta a una liga, que debe aprobarla antes de convertirse en propietaria.
         public function store()
         {
-            $ligaId = $this->exigirCreacionEquipo();
-            $temporadaId = $ligaId !== null ? $this->temporadaActivaParaLiga($ligaId) : null;
-            if ($ligaId !== null && $temporadaId === null) {
-                $_SESSION['equipo_error'] = 'Tu liga todavía no tiene una temporada actual vinculada y activa. Solicita al organismo que la habilite antes de registrar equipos.';
-                header('Location: index.php?page=equipos&action=create');
-                exit;
+            if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+                http_response_code(405);
+                header('Allow: POST');
+                exit('Método no permitido.');
             }
-            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+
+            $rol = Auth::role();
+            $ligaId = null;
+            $organismoId = null;
+            $esSolicitud = in_array($rol, ['ADMIN', 'ORGANISMO'], true);
+
+            if ($rol === 'LIGA') {
+                $ligaIds = $this->authorization->getScopedEntityIds('liga') ?? [];
+                if (count($ligaIds) !== 1) {
+                    http_response_code(403);
+                    view('403.php');
+                    return;
+                }
+                $ligaId = (int) $ligaIds[0];
+            } elseif ($esSolicitud) {
+                $ligaId = (int) ($_POST['liga_id'] ?? 0);
+                $disponibles = $this->ligasParaSolicitudAlta();
+                $permitidas = array_map(static fn($liga) => (int) $liga['id'], $disponibles);
+                if ($ligaId <= 0 || !in_array($ligaId, $permitidas, true)) {
+                    $_SESSION['equipo_error'] = 'Selecciona una liga válida dentro de tu ámbito.';
+                    header('Location: index.php?page=equipos&action=create');
+                    exit;
+                }
+
+                if ($rol === 'ORGANISMO') {
+                    $orgStmt = $this->db->prepare("
+                        SELECT lo.organismo_id
+                        FROM tb_liga_organismos lo
+                        INNER JOIN tb_usuario_alcances ua
+                            ON ua.organismo_id = lo.organismo_id
+                           AND ua.tipo_entidad = 'organismo'
+                           AND ua.entidad_id = lo.organismo_id
+                           AND ua.usuario_id = :usuario_id
+                           AND ua.estado = 'activo'
+                        WHERE lo.liga_id = :liga_id
+                          AND lo.estado = 'activo' AND lo.es_gestor = 1
+                        LIMIT 1
+                    ");
+                    $orgStmt->execute([
+                        ':usuario_id' => (int) Auth::id(),
+                        ':liga_id' => $ligaId
+                    ]);
+                    $orgValue = $orgStmt->fetchColumn();
+                    if (!$orgValue) {
+                        http_response_code(403);
+                        view('403.php');
+                        return;
+                    }
+                    $organismoId = (int) $orgValue;
+                } else {
+                    $orgStmt = $this->db->prepare("
+                        SELECT organismo_id
+                        FROM tb_liga_organismos
+                        WHERE liga_id = :liga_id AND estado = 'activo' AND es_gestor = 1
+                        ORDER BY id DESC LIMIT 1
+                    ");
+                    $orgStmt->execute([':liga_id' => $ligaId]);
+                    $orgValue = $orgStmt->fetchColumn();
+                    $organismoId = $orgValue ? (int) $orgValue : null;
+                }
+            } else {
+                http_response_code(403);
+                view('403.php');
+                return;
+            }
+
+            $ligaTemporada = $this->ligaTemporadaActivaParaLiga($ligaId);
+            if (!$ligaTemporada) {
+                $_SESSION['equipo_error'] = 'La liga seleccionada no tiene una temporada actual activa para recibir equipos.';
                 header('Location: index.php?page=equipos&action=create');
                 exit;
             }
@@ -1015,11 +1117,12 @@
             $_SESSION['equipo_old'] = [
                 'nombre' => $nombre,
                 'siglas' => $siglas,
-                'observaciones' => $observaciones
+                'observaciones' => $observaciones,
+                'liga_id' => $ligaId
             ];
 
-            if ($nombre === '') {
-                $_SESSION['equipo_error'] = 'El nombre del equipo es obligatorio.';
+            if ($nombre === '' || mb_strlen($nombre) > 150 || mb_strlen($siglas) > 30) {
+                $_SESSION['equipo_error'] = 'El nombre es obligatorio (máximo 150 caracteres) y las siglas no pueden superar 30 caracteres.';
                 header('Location: index.php?page=equipos&action=create');
                 exit;
             }
@@ -1028,29 +1131,18 @@
             $nombreEscudo = null;
             $rutaEscudo = null;
 
-            if ($archivo && $archivo['error'] !== UPLOAD_ERR_NO_FILE) {
-                if ($archivo['error'] !== UPLOAD_ERR_OK) {
-                    $_SESSION['equipo_error'] = 'No se pudo recibir el archivo del escudo.';
-                    header('Location: index.php?page=equipos&action=create');
-                    exit;
-                }
-
-                if ($archivo['size'] > 2 * 1024 * 1024) {
-                    $_SESSION['equipo_error'] = 'El escudo no debe superar los 2 MB.';
+            if ($archivo && ($archivo['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+                if (($archivo['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || ($archivo['size'] ?? 0) > 2 * 1024 * 1024) {
+                    $_SESSION['equipo_error'] = 'El escudo debe recibirse correctamente y no superar 2 MB.';
                     header('Location: index.php?page=equipos&action=create');
                     exit;
                 }
 
                 $finfo = new finfo(FILEINFO_MIME_TYPE);
                 $mime = $finfo->file($archivo['tmp_name']);
-                $formatos = [
-                    'image/jpeg' => 'jpg',
-                    'image/png' => 'png',
-                    'image/webp' => 'webp'
-                ];
-
+                $formatos = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
                 if (!isset($formatos[$mime]) || @getimagesize($archivo['tmp_name']) === false) {
-                    $_SESSION['equipo_error'] = 'El archivo debe ser una imagen JPG, PNG o WEBP válida.';
+                    $_SESSION['equipo_error'] = 'El escudo debe ser una imagen JPG, PNG o WEBP válida.';
                     header('Location: index.php?page=equipos&action=create');
                     exit;
                 }
@@ -1064,7 +1156,6 @@
 
                 $nombreEscudo = bin2hex(random_bytes(16)) . '.' . $formatos[$mime];
                 $rutaEscudo = $directorio . $nombreEscudo;
-
                 if (!move_uploaded_file($archivo['tmp_name'], $rutaEscudo)) {
                     $_SESSION['equipo_error'] = 'No fue posible guardar el archivo del escudo.';
                     header('Location: index.php?page=equipos&action=create');
@@ -1074,61 +1165,61 @@
 
             try {
                 $this->db->beginTransaction();
+
                 $equipoId = $this->equipoModel->crearEntidad([
                     'nombre' => $nombre,
                     'siglas' => $siglas,
                     'observaciones' => $observaciones,
                     'escudo' => $nombreEscudo,
-                    'liga_id' => $ligaId
+                    'liga_id' => $esSolicitud ? null : $ligaId
                 ]);
 
-                if ($ligaId !== null) {
-                    // Bloquea la vigencia de temporada y vínculo para evitar
-                    // registrar solicitudes nuevas en temporadas históricas.
+                if ($esSolicitud) {
+                    $solicitudId = $this->equipoModel->crearSolicitudAlta(
+                        $equipoId,
+                        (int) $ligaTemporada['liga_temporada_id'],
+                        $organismoId,
+                        (int) Auth::id()
+                    );
+                    $mensaje = 'El equipo se registró como solicitud. La liga recibirá un aviso y deberá aprobarlo para asignarse como propietaria.';
+                } else {
                     $vigencia = $this->db->prepare("
                         SELECT lt.id
                         FROM tb_liga_temporadas lt
                         INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
-                        WHERE lt.liga_id = :liga_id
-                          AND lt.temporada_id = :temporada_id
+                        WHERE lt.id = :liga_temporada_id
+                          AND lt.liga_id = :liga_id
                           AND lt.estado = 'activo'
                           AND t.estado = 'activa'
+                          AND t.es_actual = 1
                         FOR UPDATE
                     ");
                     $vigencia->execute([
-                        ':liga_id' => $ligaId,
-                        ':temporada_id' => $temporadaId
+                        ':liga_temporada_id' => (int) $ligaTemporada['liga_temporada_id'],
+                        ':liga_id' => $ligaId
                     ]);
                     if (!$vigencia->fetchColumn()) {
-                        throw new RuntimeException('La temporada o su autorización ya no está activa.');
+                        throw new RuntimeException('La temporada o su autorización dejó de estar activa.');
                     }
 
                     $stmtInscripcion = $this->db->prepare("
                         INSERT INTO tb_liga_equipos
-                            (liga_temporada_id, equipo_id, estado_participacion, fecha_solicitud, usuario_solicitante_id)
-                        SELECT lt.id, :equipo_id, 'pendiente', NOW(), :usuario_id
-                        FROM tb_liga_temporadas lt
-                        INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
-                        WHERE lt.liga_id = :liga_id
-                          AND lt.temporada_id = :temporada_id
-                          AND lt.estado = 'activo'
-                          AND t.estado = 'activa'
-                        LIMIT 1
+                            (liga_temporada_id, equipo_id, estado_participacion,
+                             estado_documentacion, fecha_solicitud, fecha_alta, usuario_solicitante_id)
+                        VALUES (:liga_temporada_id, :equipo_id, 'activo',
+                                'pendiente', NOW(), NOW(), :usuario_id)
                     ");
                     $stmtInscripcion->execute([
+                        ':liga_temporada_id' => (int) $ligaTemporada['liga_temporada_id'],
                         ':equipo_id' => $equipoId,
-                        ':usuario_id' => (int) Auth::id(),
-                        ':liga_id' => $ligaId,
-                        ':temporada_id' => $temporadaId
+                        ':usuario_id' => (int) Auth::id()
                     ]);
-                    if ($stmtInscripcion->rowCount() !== 1) {
-                        throw new RuntimeException('No fue posible registrar la solicitud de inscripción del equipo.');
-                    }
+                    $mensaje = 'El equipo se registró y quedó incorporado a la temporada activa de tu liga.';
                 }
-                $this->db->commit();
 
+                $this->db->commit();
                 unset($_SESSION['equipo_old']);
-                $_SESSION['success'] = 'El equipo se registró correctamente.';
+                $_SESSION['success'] = $mensaje;
                 header('Location: index.php?page=equipos');
                 exit;
             } catch (Throwable $e) {
@@ -1138,18 +1229,15 @@
                 if ($rutaEscudo && is_file($rutaEscudo)) {
                     @unlink($rutaEscudo);
                 }
-
                 error_log('Error al registrar equipo: ' . $e->getMessage());
-                $_SESSION['equipo_error'] = 'No fue posible registrar el equipo. Intenta nuevamente.';
+                $_SESSION['equipo_error'] = $e instanceof RuntimeException
+                    ? $e->getMessage()
+                    : 'No fue posible registrar el equipo. Intenta nuevamente.';
                 header('Location: index.php?page=equipos&action=create');
                 exit;
             }
         }
 
-
-        /**
-         * El usuario EQUIPO resuelve solicitudes de participación de su propio equipo.
-         */
         public function resolverSolicitudParticipacion(): void
         {
             if (Auth::role() !== 'EQUIPO' || $_SERVER['REQUEST_METHOD'] !== 'POST') {
