@@ -81,17 +81,21 @@ Un usuario no debe obtener acceso a una entidad solo porque alguien haya escrito
 | Solicitar preafiliación | Solo en representación autorizada | Solo con autorización del equipo | Solo con autorización del equipo | Sí |
 | Crear y asignar usuarios | Global | Dentro de su ámbito | Según política delegada | No |
 
-## Hallazgos confirmados en el código actual
+## Hallazgos y estado de implementación en la rama feature
 
-1. `tb_usuarios` contiene un solo `rol_id`; `tb_usuario_alcances` permite varios alcances, pero el sistema no implementa una asignación formal pendiente/aceptada por el usuario.
-2. `Auth` guarda un solo rol en sesión y `AuthorizationService` resuelve permisos usando ese rol.
-3. `UsersController` crea cuentas directamente como activas y `User::replaceScopes()` activa inmediatamente los alcances. No existe aceptación de la asignación por el usuario.
-4. `OrganismosController::store()` crea el organismo inmediatamente y no exige seleccionar ni confirmar un responsable.
-5. `LigasController::store()` crea la liga y, cuando la crea un organismo, activa directamente la relación gestora. No existe aceptación de responsable de liga en ese flujo.
-6. Ya existen mecanismos específicos e históricos para solicitudes de vinculación liga-organismo, consentimiento de participación de equipos y autorización de preafiliación. Deben conservarse y conectarse, no reemplazarse por una segunda implementación genérica.
-7. El esquema ya incluye `tb_comunicaciones` y `tb_comunicacion_destinatarios`, que pueden aprovecharse para avisos internos dirigidos a usuarios. No se necesita crear otra tabla de notificaciones paralela; falta conectar estos registros con una bandeja de entrada y con las solicitudes que requieren acción.
-8. El enrutador deja sin permiso de ruta explícito a módulos sensibles como usuarios, organismos, afiliaciones y AJAX; su seguridad depende de controles internos de cada controlador. Es necesario cerrar rutas y acciones con permisos explícitos y validación de alcance en servidor.
-9. El flujo de autorización de preafiliación crea un trámite pendiente; la activación oficial posterior y la revisión documental aún requieren un flujo funcional completo.
+1. `tb_usuarios` conserva un solo `rol_id`; `tb_usuario_alcances` permite varios alcances. El rol de acceso sigue siendo único por cuenta en esta fase para no romper sesiones y controladores existentes.
+2. `Auth` guarda un solo rol en sesión y `AuthorizationService` resuelve permisos usando ese rol y los alcances activos.
+3. Las altas y cambios de alcance desde `UsersController` ahora crean propuestas pendientes, registran al usuario que las propone y generan comunicaciones dirigidas al usuario designado. La persona debe aceptar o rechazar desde `Mis asignaciones`. Un alcance pendiente no concede acceso; si una cuenta no tiene ningún alcance activo, el enrutador la limita a esa bandeja.
+4. La creación del organismo continúa siendo una operación ADMIN. Su responsable se asigna desde el acceso directo `Asignar responsable` en el detalle del organismo, usando el flujo de aceptación de usuarios. El organismo no obtiene administrador efectivo hasta que la asignación sea aceptada.
+5. La creación de ligas conserva el flujo actual. El responsable de liga se asigna desde el detalle de la liga; si la liga pertenece a un organismo, la asignación debe respetar ese vínculo gestor.
+6. ADMIN y ORGANISMO pueden registrar un equipo como solicitud para una liga. El equipo permanece sin liga propietaria hasta la decisión. La liga recibe comunicación y puede aprobar o rechazar; al aprobar se asigna la propiedad y se crea la participación activa de temporada. LIGA registra directamente sus propios equipos.
+7. La consulta de equipos de ORGANISMO y LIGA incluye equipos propios, participantes e historiales de solicitudes de las ligas dentro de su ámbito. La edición permanente continúa reservada a la liga propietaria.
+8. La plantilla oficial se consulta desde afiliaciones activas vinculadas a participaciones y temporadas vigentes. Los datos se filtran por las ligas autorizadas para evitar exponer plantillas de otras ligas.
+9. Las tablas existentes `tb_comunicaciones` y `tb_comunicacion_destinatarios` se reutilizan para avisos; no se crea un sistema de notificaciones paralelo.
+10. El enrutador ahora declara roles permitidos por módulo. AJAX conserva acciones específicas con comprobación de rol; los controladores deben seguir validando alcance, estado y CSRF.
+11. La matriz de permisos base se incorpora mediante `20261216_matriz_permisos_base.sql`. Los permisos no sustituyen la validación del ámbito institucional.
+12. El flujo de preafiliación inicia un trámite pendiente; la revisión documental y la activación oficial posterior todavía requieren completar su circuito funcional.
+13. ADMIN no crea temporadas directamente en esta versión: las temporadas institucionales son responsabilidad del ORGANISMO, y las temporadas independientes corresponden a la LIGA independiente. Esta separación evita que el administrador global altere calendarios de los responsables institucionales.
 
 ## Criterios técnicos para los ajustes
 
