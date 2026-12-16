@@ -79,7 +79,7 @@ class Temporada
                      WHERE lt.liga_id = :liga_id_estado AND lt.temporada_id = t.id LIMIT 1) AS estado_vinculacion_anterior",
             $sql
         );
-        $sql .= " AND t.estado NOT IN ('finalizada', 'cerrada')
+        $sql .= " AND t.estado IN ('borrador', 'planeada', 'activa')
                  AND NOT EXISTS (
                     SELECT 1 FROM tb_liga_temporadas lt
                     WHERE lt.liga_id = :liga_id AND lt.temporada_id = t.id
