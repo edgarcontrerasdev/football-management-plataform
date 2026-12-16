@@ -89,8 +89,9 @@ Un usuario no debe obtener acceso a una entidad solo porque alguien haya escrito
 4. `OrganismosController::store()` crea el organismo inmediatamente y no exige seleccionar ni confirmar un responsable.
 5. `LigasController::store()` crea la liga y, cuando la crea un organismo, activa directamente la relación gestora. No existe aceptación de responsable de liga en ese flujo.
 6. Ya existen mecanismos específicos e históricos para solicitudes de vinculación liga-organismo, consentimiento de participación de equipos y autorización de preafiliación. Deben conservarse y conectarse, no reemplazarse por una segunda implementación genérica.
-7. El enrutador deja sin permiso de ruta explícito a módulos sensibles como usuarios, organismos, afiliaciones y AJAX; su seguridad depende de controles internos de cada controlador. Es necesario cerrar rutas y acciones con permisos explícitos y validación de alcance en servidor.
-8. El flujo de autorización de preafiliación crea un trámite pendiente; la activación oficial posterior y la revisión documental aún requieren un flujo funcional completo.
+7. El esquema ya incluye `tb_comunicaciones` y `tb_comunicacion_destinatarios`, que pueden aprovecharse para avisos internos dirigidos a usuarios. No se necesita crear otra tabla de notificaciones paralela; falta conectar estos registros con una bandeja de entrada y con las solicitudes que requieren acción.
+8. El enrutador deja sin permiso de ruta explícito a módulos sensibles como usuarios, organismos, afiliaciones y AJAX; su seguridad depende de controles internos de cada controlador. Es necesario cerrar rutas y acciones con permisos explícitos y validación de alcance en servidor.
+9. El flujo de autorización de preafiliación crea un trámite pendiente; la activación oficial posterior y la revisión documental aún requieren un flujo funcional completo.
 
 ## Criterios técnicos para los ajustes
 
