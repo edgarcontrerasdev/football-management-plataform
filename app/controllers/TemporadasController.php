@@ -175,7 +175,9 @@ class TemporadasController{
             'cerrada'       => 'Cerradas',
             'activa'        => 'Activas',
             'borrador'      => 'Borrador',
-            'finalizada'    => 'Finalizada'
+            'finalizada'    => 'Finalizada',
+            'pendiente_autorizacion' => 'Pendiente de autorización',
+            'rechazada'     => 'Rechazada'
         ];
 
         //configuracion de filtros
@@ -191,7 +193,9 @@ class TemporadasController{
 
          //configuracion de toolbox
         $toolbox = [
-            'create'    =>  (Auth::user()['rol_clave'] ?? '') === 'ADMIN' ? null : 'index.php?page=temporadas&action=create',
+            'create'    =>  in_array((Auth::user()['rol_clave'] ?? ''), ['ADMIN', 'ORGANISMO', 'LIGA'], true)
+                ? 'index.php?page=temporadas&action=create'
+                : null,
             'filters'   =>  [
                 [
                     'type'      =>  'select',
@@ -208,6 +212,27 @@ class TemporadasController{
             ]
 
         ];
+
+        $solicitudesAlta = [];
+        $rolActual = Auth::role();
+        if ($rolActual === 'ORGANISMO') {
+            foreach (($this->authorization->getScopedEntityIds('organismo') ?? []) as $organismoId) {
+                $solicitudesAlta = array_merge(
+                    $solicitudesAlta,
+                    $this->temporadaModel->listarSolicitudesPendientes('organismo', (int) $organismoId)
+                );
+            }
+        } elseif ($rolActual === 'LIGA') {
+            foreach (($this->authorization->getScopedEntityIds('liga') ?? []) as $ligaId) {
+                $solicitudesAlta = array_merge(
+                    $solicitudesAlta,
+                    $this->temporadaModel->listarSolicitudesPendientes('liga', (int) $ligaId)
+                );
+            }
+        }
+        $solicitudesAltaUrl = $solicitudesAlta
+            ? 'index.php?page=temporadas&action=solicitudesAlta'
+            : null;
 
         //consulta de datos al modelo
         $temporadas = $this->temporadaModel->listar($filtros, $pagination['limit'], $pagination['offset']);
@@ -231,45 +256,50 @@ class TemporadasController{
             'columns'           =>  $columns,
             'rows'              =>  $rows,
             'toolbox'           =>  $toolbox,
-            'pagination'        =>  $pagination
+            'pagination'        =>  $pagination,
+            'solicitudesAltaUrl' => $solicitudesAltaUrl,
+            'solicitudesAltaPendientes' => count($solicitudesAlta)
         ]);
 
     }
 
     //FUNCION QUE MUESTRA LA VISTA PARA CREAR NUEVA TEMPORADA
     public function create(){
-       // verificamos autenticacion de usuario
-       if(!Auth::check()){
+        if (!Auth::check()) {
             redirectRoute('temporadas');
-       }
+        }
 
-        // Las temporadas pertenecen a un organismo o a una liga independiente.
-        // El ADMIN global no puede crear ni asignar temporadas a otros ámbitos.
-        if ((Auth::user()['rol_clave'] ?? '') === 'ADMIN') {
+        $rol = Auth::role();
+        if (!in_array($rol, ['ADMIN', 'ORGANISMO', 'LIGA'], true)) {
             http_response_code(403);
-            flashError('Las temporadas deben ser creadas por el organismo o la liga independiente que las administra.');
-            redirectRoute('temporadas');
-            exit;
+            view('403.php');
+            return;
         }
 
         $errors = $_SESSION['errors'] ?? [];
-        $old    = $_SESSION['old'] ?? [];
+        $old = $_SESSION['old'] ?? [];
         $propietarios = $this->temporadaModel->listarPropietarios();
-        $user = Auth::user();
-        if (($user['rol_clave'] ?? '') !== 'ADMIN') {
+
+        if ($rol !== 'ADMIN') {
             $orgIds = $this->authorization->getScopedEntityIds('organismo') ?? [];
             $ligaIds = $this->authorization->getScopedEntityIds('liga') ?? [];
-            $propietarios['organismos'] = array_values(array_filter($propietarios['organismos'], fn($item) => in_array((int) $item['id'], $orgIds, true)));
-            $propietarios['ligas'] = array_values(array_filter($propietarios['ligas'], fn($item) => in_array((int) $item['id'], $ligaIds, true)));
+            $propietarios['organismos'] = array_values(array_filter(
+                $propietarios['organismos'],
+                fn($item) => in_array((int) $item['id'], $orgIds, true)
+            ));
+            $propietarios['ligas'] = array_values(array_filter(
+                $propietarios['ligas'],
+                fn($item) => in_array((int) $item['id'], $ligaIds, true)
+            ));
         }
         unset($_SESSION['errors'], $_SESSION['old']);
 
-        view('pages.temporadas.create.php',[
-            'errors'    => $errors,
-            'old'       => $old,
-            'propietarios' => $propietarios
+        view('pages.temporadas.create.php', [
+            'errors' => $errors,
+            'old' => $old,
+            'propietarios' => $propietarios,
+            'esPropuestaAdmin' => $rol === 'ADMIN'
         ]);
-
     }
 
     //FUNCION QUE PROCESA DATOS PARA CREAR UNA NUEVA TEMPORADA
