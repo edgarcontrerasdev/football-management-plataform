@@ -102,7 +102,7 @@ class ClubesController
 
     public function detalles($id): void
     {
-        $this->verificarAcceso();
+        $this->verificarAcceso(true);
 
         $club = $this->clubModel->obtenerPorId((int) $id);
         $equipos = $club
@@ -166,9 +166,13 @@ class ClubesController
         exit;
     }
 
-    private function verificarAcceso(): void
+    private function verificarAcceso(bool $soloLectura = false): void
     {
-        if (!in_array(Auth::role(), ['ADMIN', 'SUPERVISOR'], true)) {
+        $rol = Auth::role();
+        if (
+            !in_array($rol, ['ADMIN', 'SUPERVISOR'], true)
+            || ($rol === 'SUPERVISOR' && !$soloLectura)
+        ) {
             http_response_code(403);
             view('403.php');
             exit;
