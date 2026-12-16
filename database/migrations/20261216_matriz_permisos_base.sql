@@ -40,4 +40,4 @@ WHERE
         'organismos.ver', 'clubes.ver'
     ))
 ON DUPLICATE KEY UPDATE
-    created_at = tb_rol_permisos.created_at;
+    rol_id = VALUES(rol_id);
