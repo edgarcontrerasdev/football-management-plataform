@@ -157,8 +157,8 @@ $h = static fn($v) => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8')
                                 <?php
                                     $estadoAfiliacion = $s['estado_afiliacion'] ?? '';
                                     $estadoTramite = $s['estado_tramite'] ?? '';
-                                    if ($s['estado'] === 'rechazada') {
-                                        $estadoSolicitud = 'Rechazada';
+                                    if ($s['estado'] === 'rechazada' || $estadoTramite === 'rechazado') {
+                                        $estadoSolicitud = $estadoTramite === 'rechazado' ? 'Rechazada en revisión' : 'Rechazada';
                                         $colorSolicitud = 'danger';
                                     } elseif ($estadoAfiliacion === 'activa') {
                                         $estadoSolicitud = 'Afiliación oficial';
