@@ -388,20 +388,21 @@ final class AfiliacionesController
                 $pendientes = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
                 $stmtPropias = $this->db->prepare("
-                    SELECT au.id, au.estado, au.motivo_respuesta, au.created_at,
+                    SELECT au.id, au.estado, au.rol_solicitante, au.motivo_respuesta, au.created_at,
                            a.nombres, a.apellido_paterno, a.apellido_materno,
                            rf.nombre AS rol_funcional, l.nombre AS liga,
-                           t.temporada, e.nombre AS equipo
+                           t.temporada, e.nombre AS equipo,
+                           af.estado_afiliacion, af.estado_tramite
                     FROM tb_autorizaciones_afiliacion_equipo au
                     INNER JOIN tb_afiliados a ON a.id = au.afiliado_id
                     INNER JOIN tb_roles_funcionales rf ON rf.id = au.rol_id
+                    LEFT JOIN tb_afiliaciones af ON af.id = au.afiliacion_id
                     INNER JOIN tb_liga_equipos le ON le.id = au.liga_equipo_id
                     INNER JOIN tb_equipos e ON e.id = le.equipo_id
                     INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
                     INNER JOIN tb_ligas l ON l.id = lt.liga_id
                     INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
-                    WHERE au.rol_solicitante = 'EQUIPO'
-                      AND au.equipo_id IN ($marks)
+                    WHERE au.equipo_id IN ($marks)
                     ORDER BY au.created_at DESC
                 ");
                 $stmtPropias->execute($ids);
