@@ -1,5 +1,5 @@
 <?php
-    $old = $_SESSION['equipo_old'] ?? [];
+    $old = $old ?? ($_SESSION['equipo_old'] ?? []);
     unset($_SESSION['equipo_old']);
 ?>
 
@@ -11,7 +11,13 @@
     </div>
     <div>
         <strong>Registro de entidad equipo</strong>
-        <p class="mb-0">Registra los datos permanentes del equipo. Su club, identidad por temporada e inscripción en una liga se administrarán por separado.</p>
+        <p class="mb-0">
+            <?php if (!empty($requiereLiga)): ?>
+                Registra el equipo y solicita su incorporación a una liga. La liga deberá aceptar la solicitud antes de convertirse en su propietaria.
+            <?php else: ?>
+                Registra un equipo propio de tu liga. Quedará incorporado directamente a tu temporada activa.
+            <?php endif; ?>
+        </p>
     </div>
 </div>
 
@@ -30,6 +36,21 @@
                         <h6 class="text-uppercase fw-bold mb-3">
                             <i class="fa-solid fa-circle-info me-2"></i>Identidad del equipo
                         </h6>
+
+                        <?php if (!empty($requiereLiga)): ?>
+                            <div class="mb-3">
+                                <label class="form-label" for="liga_id">Liga a la que se solicita el alta <span class="text-danger">*</span></label>
+                                <select id="liga_id" name="liga_id" class="form-select" required>
+                                    <option value="">Selecciona una liga</option>
+                                    <?php foreach (($ligasDisponibles ?? []) as $liga): ?>
+                                        <option value="<?= (int) $liga['id'] ?>" <?= (int) ($old['liga_id'] ?? 0) === (int) $liga['id'] ? 'selected' : '' ?>>
+                                            <?= htmlspecialchars($liga['nombre'], ENT_QUOTES, 'UTF-8') ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <small class="form-text text-muted">La liga recibirá la solicitud y decidirá si acepta o rechaza el alta.</small>
+                            </div>
+                        <?php endif; ?>
 
                         <div class="mb-3">
                             <label class="form-label" for="nombre">Nombre del equipo <span class="text-danger">*</span></label>
