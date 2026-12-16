@@ -35,7 +35,7 @@ Un usuario no debe obtener acceso a una entidad solo porque alguien haya escrito
 - ORGANISMO puede crear una liga dentro de su ámbito y queda como organismo gestor.
 - ADMIN puede crear ligas independientes y asignarles un responsable. Las ligas vinculadas a un organismo se crean desde el ámbito de ese ORGANISMO.
 - Si el alta o asignación necesita un responsable de liga, se crea una asignación pendiente y el responsable debe aceptarla.
-- Las relaciones organismo-liga existentes y su historial se conservan.
+- Las relaciones organismo-liga existentes y su historial se conservan. Solo un vínculo activo con `es_gestor = 1` confiere administración y determina que una liga utiliza el calendario del organismo; un vínculo colaborador sin facultad gestora no elimina el carácter independiente de la liga.
 
 ### Equipos
 - LIGA crea equipos de su propiedad.
@@ -58,14 +58,15 @@ Un usuario no debe obtener acceso a una entidad solo porque alguien haya escrito
 
 ## Usuarios y asignaciones
 
-- La cuenta y sus asignaciones deben administrarse por separado.
-- Una asignación se compone de usuario + rol de acceso + tipo de entidad + entidad.
+- La cuenta y sus alcances deben administrarse por separado.
+- Un alcance se compone de usuario + tipo de entidad + entidad; el rol principal permanece en `tb_usuarios.rol_id`.
+- Una cuenta conserva un solo rol principal. Los alcances pueden incluir el ámbito operativo y su contexto jerárquico; para EQUIPO se proponen el alcance de liga y el alcance de equipo como una misma designación coordinada.
 - ADMIN puede crear cuentas y proponer asignaciones.
 - ORGANISMO solo puede proponer/administrar cuentas dentro de su organismo y para ligas/equipos de su ámbito, sin crear ADMIN ni ORGANISMO globales.
 - Una asignación propuesta queda pendiente hasta la aceptación del usuario designado. El usuario puede tener una cuenta activa y una asignación pendiente; no recibe acceso al ámbito pendiente hasta aceptar.
 - Rechazar o revocar una asignación no elimina la cuenta ni borra el historial.
 - La asignación aceptada se activa con fecha, actor y evidencia de aceptación.
-- En esta primera implementación cada cuenta conserva un solo rol y una asignación activa. Si el usuario rechaza la propuesta, la cuenta sigue existiendo, pero no obtiene acceso al ámbito rechazado; la administración puede proponer una nueva asignación. La gestión de varias asignaciones simultáneas queda para una fase posterior.
+- En esta primera implementación cada cuenta conserva un solo rol principal y una designación operativa. Una cuenta EQUIPO puede tener dos alcances coordinados (liga y equipo); el enrutador exige que el alcance de equipo esté aceptado antes de conceder acceso operativo. No se admite todavía administrar varios equipos o varios roles desde una misma cuenta. Si el usuario rechaza la propuesta, la cuenta sigue existiendo, pero no obtiene acceso al ámbito rechazado; la administración puede proponer una nueva designación.
 
 ## Matriz resumida de autorización
 
@@ -85,7 +86,7 @@ Un usuario no debe obtener acceso a una entidad solo porque alguien haya escrito
 
 1. `tb_usuarios` conserva un solo `rol_id`; aunque `tb_usuario_alcances` admite varias filas, la interfaz y el flujo actual reemplazan la asignación anterior y mantienen un solo alcance activo por cuenta. El rol de acceso sigue siendo único para no romper sesiones y controladores existentes.
 2. `Auth` guarda un solo rol en sesión y `AuthorizationService` resuelve permisos usando ese rol y los alcances activos.
-3. Las altas y cambios de alcance desde `UsersController` ahora crean propuestas pendientes, registran al usuario que las propone y generan comunicaciones dirigidas al usuario designado. La persona debe aceptar o rechazar desde `Mis asignaciones`. Un alcance pendiente no concede acceso; si una cuenta no tiene ningún alcance activo, el enrutador la limita a esa bandeja.
+3. Las altas y cambios de alcance desde `UsersController` ahora crean propuestas pendientes, registran al usuario que las propone y generan comunicaciones dirigidas al usuario designado. La persona debe aceptar o rechazar desde `Mis asignaciones`. Un alcance pendiente no concede acceso; el enrutador exige el tipo de alcance operativo correspondiente al rol (organismo, liga o equipo) antes de permitir el acceso al módulo.
 4. La creación del organismo continúa siendo una operación ADMIN. Su responsable se asigna desde el acceso directo `Asignar responsable` en el detalle del organismo, usando el flujo de aceptación de usuarios. El organismo no obtiene administrador efectivo hasta que la asignación sea aceptada.
 5. La creación de ligas conserva el flujo actual. El responsable de liga se asigna desde el detalle de la liga; si la liga pertenece a un organismo, la asignación debe respetar ese vínculo gestor.
 6. ADMIN y ORGANISMO pueden registrar un equipo como solicitud para una liga. El equipo permanece sin liga propietaria hasta la decisión. La liga recibe comunicación y puede aprobar o rechazar; al aprobar se asigna la propiedad y se crea la participación activa de temporada. LIGA registra directamente sus propios equipos.
