@@ -120,17 +120,15 @@ class TemporadasController{
         // Las temporadas institucionales solo las administra el organismo propietario.
         // Una liga vinculada no adquiere control sobre temporadas del organismo.
         if (($temporada['ambito_tipo'] ?? '') === 'organismo' && !empty($temporada['organismo_id'])) {
-            if ($rol === 'ORGANISMO' || $rol === 'SUPERVISOR') {
-                return $this->authorization->hasScope('organismo', (int) $temporada['organismo_id'])
-                    || ($rol === 'SUPERVISOR' && $this->authorization->hasScope('temporada', (int) $temporada['id']));
+            if ($rol === 'ORGANISMO') {
+                return $this->authorization->hasScope('organismo', (int) $temporada['organismo_id']);
             }
             return false;
         }
 
         if (($temporada['ambito_tipo'] ?? '') === 'liga' && !empty($temporada['liga_propietaria_id'])) {
-            if ($rol === 'LIGA' || $rol === 'SUPERVISOR') {
-                return $this->authorization->hasScope('liga', (int) $temporada['liga_propietaria_id'])
-                    || ($rol === 'SUPERVISOR' && $this->authorization->hasScope('temporada', (int) $temporada['id']));
+            if ($rol === 'LIGA') {
+                return $this->authorization->hasScope('liga', (int) $temporada['liga_propietaria_id']);
             }
         }
         return false;
