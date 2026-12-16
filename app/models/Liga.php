@@ -1232,9 +1232,10 @@ class Liga
             SELECT lt.id AS liga_temporada_id, lt.estado AS estado_vinculacion,
                    lt.fecha_solicitud, lt.fecha_alta, t.id AS temporada_id,
                    t.temporada, t.ambito_tipo, t.estado AS estado_temporada,
-                   t.es_actual, t.fecha_inicio, t.fecha_fin
+                   t.es_actual, t.fecha_inicio, t.fecha_fin, l.estado AS estado_liga
             FROM tb_liga_temporadas lt
             INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+            INNER JOIN tb_ligas l ON l.id = lt.liga_id
             WHERE lt.liga_id = :liga_id
             ORDER BY t.fecha_inicio DESC, t.id DESC
         ");
