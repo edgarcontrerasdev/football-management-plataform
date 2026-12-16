@@ -304,40 +304,308 @@ class Temporada
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    public function crear(array $data): bool
+    public function crear(array $data): int
     {
         $tipo = $data['ambito_tipo'] ?? 'organismo';
         $organismoId = $tipo === 'organismo' ? (int) ($data['organismo_id'] ?? 0) : null;
         $ligaId = $tipo === 'liga' ? (int) ($data['liga_propietaria_id'] ?? 0) : null;
+        $estado = (string) ($data['estado'] ?? 'borrador');
+        $usuarioSolicitanteId = !empty($data['usuario_solicitante_id'])
+            ? (int) $data['usuario_solicitante_id']
+            : null;
 
         if (!in_array($tipo, ['organismo', 'liga'], true)
             || ($tipo === 'organismo' && $organismoId <= 0)
-            || ($tipo === 'liga' && $ligaId <= 0)) {
-            throw new InvalidArgumentException('Selecciona un propietario válido para la temporada.');
+            || ($tipo === 'liga' && $ligaId <= 0)
+            || !in_array($estado, ['borrador', 'pendiente_autorizacion'], true)) {
+            throw new InvalidArgumentException('Selecciona un propietario y estado válidos para la temporada.');
+        }
+        if ($estado === 'pendiente_autorizacion' && !$usuarioSolicitanteId) {
+            throw new InvalidArgumentException('No se identificó al administrador que propone la temporada.');
         }
 
-        $stmt = $this->pdo->prepare("
-            INSERT INTO tb_temporadas (
-                ambito_tipo, organismo_id, liga_propietaria_id,
-                temporada, fecha_inicio, fecha_fin, estado, es_actual,
-                flexibilidad_fin, observaciones
-            ) VALUES (
-                :ambito_tipo, :organismo_id, :liga_propietaria_id,
-                :temporada, :fecha_inicio, :fecha_fin, 'borrador', 0,
-                :flexibilidad_fin, :observaciones
-            )
-        ");
+        $propia = !$this->pdo->inTransaction();
+        if ($propia) {
+            $this->pdo->beginTransaction();
+        }
 
-        return $stmt->execute([
-            ':ambito_tipo' => $tipo,
-            ':organismo_id' => $organismoId ?: null,
-            ':liga_propietaria_id' => $ligaId ?: null,
-            ':temporada' => trim((string) $data['temporada']),
-            ':fecha_inicio' => $data['fecha_inicio'],
-            ':fecha_fin' => $data['fecha_fin'],
-            ':flexibilidad_fin' => (int) ($data['flexibilidad_fin'] ?? 0),
-            ':observaciones' => $data['observaciones'] ?? null
+        try {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO tb_temporadas (
+                    ambito_tipo, organismo_id, liga_propietaria_id,
+                    temporada, fecha_inicio, fecha_fin, estado, es_actual,
+                    flexibilidad_fin, observaciones, usuario_solicitante_id
+                ) VALUES (
+                    :ambito_tipo, :organismo_id, :liga_propietaria_id,
+                    :temporada, :fecha_inicio, :fecha_fin, :estado, 0,
+                    :flexibilidad_fin, :observaciones, :usuario_solicitante_id
+                )
+            ");
+            $stmt->execute([
+                ':ambito_tipo' => $tipo,
+                ':organismo_id' => $organismoId ?: null,
+                ':liga_propietaria_id' => $ligaId ?: null,
+                ':temporada' => trim((string) $data['temporada']),
+                ':fecha_inicio' => $data['fecha_inicio'],
+                ':fecha_fin' => $data['fecha_fin'],
+                ':estado' => $estado,
+                ':flexibilidad_fin' => (int) ($data['flexibilidad_fin'] ?? 0),
+                ':observaciones' => $data['observaciones'] ?? null,
+                ':usuario_solicitante_id' => $usuarioSolicitanteId
+            ]);
+
+            $temporadaId = (int) $this->pdo->lastInsertId();
+            if ($estado === 'pendiente_autorizacion') {
+                $this->crearNotificacionSolicitudTemporada(
+                    $temporadaId,
+                    $tipo,
+                    (int) ($organismoId ?: $ligaId),
+                    $organismoId,
+                    $usuarioSolicitanteId
+                );
+            }
+
+            if ($propia) {
+                $this->pdo->commit();
+            }
+            return $temporadaId;
+        } catch (Throwable $e) {
+            if ($propia && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    private function crearNotificacionSolicitudTemporada(
+        int $temporadaId,
+        string $tipo,
+        int $propietarioId,
+        ?int $organismoId,
+        int $usuarioEmisor
+    ): void {
+        $temporadaStmt = $this->pdo->prepare("SELECT temporada FROM tb_temporadas WHERE id = :id");
+        $temporadaStmt->execute([':id' => $temporadaId]);
+        $nombreTemporada = (string) $temporadaStmt->fetchColumn();
+
+        $comunicacion = $this->pdo->prepare("
+            INSERT INTO tb_comunicaciones
+                (organismo_id, tipo, origen_modulo, origen_entidad, origen_entidad_id,
+                 asunto, mensaje, prioridad, requiere_atencion, estado, usuario_emisor_id)
+            VALUES
+                (:organismo_id, 'solicitud_temporada', 'temporadas', 'temporada',
+                 :temporada_id, 'Solicitud de creación de temporada',
+                 :mensaje, 'normal', 1, 'pendiente', :usuario_emisor_id)
+        ");
+        $comunicacion->execute([
+            ':organismo_id' => $organismoId,
+            ':temporada_id' => $temporadaId,
+            ':mensaje' => 'El administrador de plataforma propone crear la temporada ' . $nombreTemporada . '. Debes aprobarla o rechazarla para que pueda configurarse.',
+            ':usuario_emisor_id' => $usuarioEmisor
         ]);
+        $comunicacionId = (int) $this->pdo->lastInsertId();
+
+        $rolClave = $tipo === 'organismo' ? 'ORGANISMO' : 'LIGA';
+        $tipoEntidad = $tipo;
+        $destinatarios = $this->pdo->prepare("
+            INSERT INTO tb_comunicacion_destinatarios
+                (comunicacion_id, tipo_destinatario, usuario_id, fecha_envio, estado)
+            SELECT DISTINCT :comunicacion_id, 'usuario', ua.usuario_id, NOW(), 'pendiente'
+            FROM tb_usuario_alcances ua
+            INNER JOIN tb_usuarios u ON u.id = ua.usuario_id AND u.estado = 'activo'
+            INNER JOIN tb_roles r ON r.id = u.rol_id AND r.clave = :rol_clave AND r.estado = 'activo'
+            WHERE ua.tipo_entidad = :tipo_entidad
+              AND ua.entidad_id = :entidad_id
+              AND ua.estado = 'activo'
+              AND (ua.fecha_inicio IS NULL OR ua.fecha_inicio <= CURDATE())
+              AND (ua.fecha_fin IS NULL OR ua.fecha_fin >= CURDATE())
+        ");
+        $destinatarios->execute([
+            ':comunicacion_id' => $comunicacionId,
+            ':rol_clave' => $rolClave,
+            ':tipo_entidad' => $tipoEntidad,
+            ':entidad_id' => $propietarioId
+        ]);
+
+        if ($destinatarios->rowCount() === 0) {
+            $entidadDestino = $this->pdo->prepare("
+                INSERT INTO tb_comunicacion_destinatarios
+                    (comunicacion_id, tipo_destinatario, entidad_id, fecha_envio, estado)
+                VALUES (:comunicacion_id, 'entidad', :entidad_id, NOW(), 'pendiente')
+            ");
+            $entidadDestino->execute([
+                ':comunicacion_id' => $comunicacionId,
+                ':entidad_id' => $propietarioId
+            ]);
+        }
+    }
+
+    public function listarSolicitudesPendientes(string $tipo, int $propietarioId): array
+    {
+        if (!in_array($tipo, ['organismo', 'liga'], true) || $propietarioId <= 0) {
+            return [];
+        }
+        $columna = $tipo === 'organismo' ? 'organismo_id' : 'liga_propietaria_id';
+        $stmt = $this->pdo->prepare("
+            SELECT t.id, t.temporada, t.fecha_inicio, t.fecha_fin, t.observaciones,
+                   t.created_at, t.usuario_solicitante_id, u.usuario AS solicitante
+            FROM tb_temporadas t
+            LEFT JOIN tb_usuarios u ON u.id = t.usuario_solicitante_id
+            WHERE t.ambito_tipo = :tipo
+              AND t.{$columna} = :propietario_id
+              AND t.estado = 'pendiente_autorizacion'
+            ORDER BY t.created_at DESC, t.id DESC
+        ");
+        $stmt->execute([':tipo' => $tipo, ':propietario_id' => $propietarioId]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function resolverSolicitudAlta(
+        int $temporadaId,
+        string $tipo,
+        int $propietarioId,
+        int $usuarioId,
+        string $decision,
+        ?string $motivo = null
+    ): void {
+        if (!in_array($decision, ['aprobar', 'rechazar'], true)) {
+            throw new InvalidArgumentException('La decisión de temporada no es válida.');
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $stmt = $this->pdo->prepare("
+                SELECT id, temporada, estado, ambito_tipo, organismo_id,
+                       liga_propietaria_id, usuario_solicitante_id
+                FROM tb_temporadas
+                WHERE id = :id
+                FOR UPDATE
+            ");
+            $stmt->execute([':id' => $temporadaId]);
+            $temporada = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            $propietarioActual = $tipo === 'organismo'
+                ? (int) ($temporada['organismo_id'] ?? 0)
+                : (int) ($temporada['liga_propietaria_id'] ?? 0);
+            if (
+                !$temporada
+                || $temporada['ambito_tipo'] !== $tipo
+                || $propietarioActual !== $propietarioId
+            ) {
+                throw new RuntimeException('La solicitud no existe o no corresponde a tu ámbito.');
+            }
+            if ($temporada['estado'] !== 'pendiente_autorizacion') {
+                throw new RuntimeException('Esta solicitud de temporada ya fue atendida.');
+            }
+
+            if ($decision === 'aprobar') {
+                if ($tipo === 'organismo') {
+                    $owner = $this->pdo->prepare("SELECT id FROM tb_organismos WHERE id = :id AND estado = 'activo' FOR UPDATE");
+                    $owner->execute([':id' => $propietarioId]);
+                } else {
+                    $owner = $this->pdo->prepare("
+                        SELECT l.id
+                        FROM tb_ligas l
+                        WHERE l.id = :id AND l.estado = 'activo'
+                          AND NOT EXISTS (
+                              SELECT 1 FROM tb_liga_organismos lo
+                              WHERE lo.liga_id = l.id AND lo.estado = 'activo'
+                          )
+                        FOR UPDATE
+                    ");
+                    $owner->execute([':id' => $propietarioId]);
+                }
+                if (!$owner->fetchColumn()) {
+                    throw new RuntimeException('El propietario de la temporada ya no está habilitado para administrarla.');
+                }
+            }
+
+            $nuevoEstado = $decision === 'aprobar' ? 'borrador' : 'rechazada';
+            $update = $this->pdo->prepare("
+                UPDATE tb_temporadas
+                SET estado = :estado, usuario_respuesta_id = :usuario_id,
+                    fecha_respuesta = NOW(), motivo_respuesta = :motivo
+                WHERE id = :id AND estado = 'pendiente_autorizacion'
+            ");
+            $update->execute([
+                ':estado' => $nuevoEstado,
+                ':usuario_id' => $usuarioId,
+                ':motivo' => $motivo !== null && trim($motivo) !== '' ? trim($motivo) : null,
+                ':id' => $temporadaId
+            ]);
+
+            $aviso = $this->pdo->prepare("
+                UPDATE tb_comunicacion_destinatarios cd
+                INNER JOIN tb_comunicaciones c ON c.id = cd.comunicacion_id
+                SET cd.estado = 'atendida',
+                    cd.fecha_atencion = NOW(),
+                    cd.observaciones = :observaciones,
+                    c.estado = 'atendida'
+                WHERE c.origen_modulo = 'temporadas'
+                  AND c.origen_entidad = 'temporada'
+                  AND c.origen_entidad_id = :temporada_id
+            ");
+            $aviso->execute([
+                ':observaciones' => $decision === 'aprobar'
+                    ? 'La temporada fue aprobada por el responsable del ámbito.'
+                    : ('La temporada fue rechazada.' . ($motivo ? ' Motivo: ' . trim($motivo) : '')),
+                ':temporada_id' => $temporadaId
+            ]);
+
+            $respuesta = $this->pdo->prepare("
+                INSERT INTO tb_comunicacion_respuestas
+                    (comunicacion_id, usuario_id, tipo_respuesta, mensaje, estado)
+                SELECT c.id, :usuario_id, :tipo_respuesta, :mensaje, 'registrada'
+                FROM tb_comunicaciones c
+                WHERE c.origen_modulo = 'temporadas'
+                  AND c.origen_entidad = 'temporada'
+                  AND c.origen_entidad_id = :temporada_id
+                LIMIT 1
+            ");
+            $respuesta->execute([
+                ':usuario_id' => $usuarioId,
+                ':tipo_respuesta' => $decision === 'aprobar' ? 'aprobacion_temporada' : 'rechazo_temporada',
+                ':mensaje' => $decision === 'aprobar'
+                    ? 'El responsable aprobó la creación de la temporada.'
+                    : ('El responsable rechazó la creación de la temporada.' . ($motivo ? ' Motivo: ' . trim($motivo) : '')),
+                ':temporada_id' => $temporadaId
+            ]);
+
+            $notificarSolicitante = $this->pdo->prepare("
+                INSERT INTO tb_comunicaciones
+                    (organismo_id, tipo, origen_modulo, origen_entidad, origen_entidad_id,
+                     asunto, mensaje, prioridad, requiere_atencion, estado, usuario_emisor_id)
+                VALUES
+                    (:organismo_id, 'respuesta_temporada', 'temporadas',
+                     'respuesta_temporada', :temporada_id, 'Resultado de solicitud de temporada',
+                     :mensaje, 'normal', 0, 'pendiente', :usuario_emisor_id)
+            ");
+            $notificarSolicitante->execute([
+                ':organismo_id' => $tipo === 'organismo' ? $propietarioId : null,
+                ':temporada_id' => $temporadaId,
+                ':mensaje' => $decision === 'aprobar'
+                    ? 'Se aprobó la creación de la temporada ' . $temporada['temporada'] . '. Ya puedes consultarla y dar seguimiento.'
+                    : ('Se rechazó la creación de la temporada ' . $temporada['temporada'] . '.' . ($motivo ? ' Motivo: ' . trim($motivo) : '')),
+                ':usuario_emisor_id' => $usuarioId
+            ]);
+            $comunicacionId = (int) $this->pdo->lastInsertId();
+            $destinatario = $this->pdo->prepare("
+                INSERT INTO tb_comunicacion_destinatarios
+                    (comunicacion_id, tipo_destinatario, usuario_id, fecha_envio, estado)
+                VALUES (:comunicacion_id, 'usuario', :usuario_id, NOW(), 'pendiente')
+            ");
+            $destinatario->execute([
+                ':comunicacion_id' => $comunicacionId,
+                ':usuario_id' => (int) $temporada['usuario_solicitante_id']
+            ]);
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     public function actualizar($id, array $data): bool
