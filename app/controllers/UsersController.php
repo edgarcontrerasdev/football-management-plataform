@@ -77,6 +77,8 @@ class UsersController
             FROM tb_usuario_alcances ua
             WHERE ua.usuario_id = :usuario_id
               AND ua.estado = 'activo'
+              AND (ua.fecha_inicio IS NULL OR ua.fecha_inicio <= CURDATE())
+              AND (ua.fecha_fin IS NULL OR ua.fecha_fin >= CURDATE())
               AND (
                     COALESCE(
                         ua.organismo_id,
