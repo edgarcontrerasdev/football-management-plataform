@@ -794,14 +794,13 @@ final class AfiliacionesController
                 return;
             }
 
-            if (
-                $solicitud['estado_participacion'] !== 'activo'
-                || $solicitud['estado_vinculo'] !== 'activo'
-                || $solicitud['estado_temporada'] !== 'activa'
-                || (int) $solicitud['es_actual'] !== 1
-            ) {
+            $participacionVigente = $solicitud['estado_participacion'] === 'activo'
+                && $solicitud['estado_vinculo'] === 'activo'
+                && $solicitud['estado_temporada'] === 'activa'
+                && (int) $solicitud['es_actual'] === 1;
+            if ($decision === 'aprobar' && !$participacionVigente) {
                 $this->db->rollBack();
-                $this->json(['success' => false, 'message' => 'La participación o temporada dejó de estar vigente.'], 409);
+                $this->json(['success' => false, 'message' => 'La participación o temporada dejó de estar vigente. Solo puedes cerrar la solicitud con rechazo.'], 409);
                 return;
             }
 
@@ -1170,14 +1169,13 @@ final class AfiliacionesController
                 return;
             }
 
-            if (
-                $afiliacion['estado_participacion'] !== 'activo'
-                || $afiliacion['estado_vinculo'] !== 'activo'
-                || $afiliacion['estado_temporada'] !== 'activa'
-                || (int) $afiliacion['es_actual'] !== 1
-            ) {
+            $participacionVigente = $afiliacion['estado_participacion'] === 'activo'
+                && $afiliacion['estado_vinculo'] === 'activo'
+                && $afiliacion['estado_temporada'] === 'activa'
+                && (int) $afiliacion['es_actual'] === 1;
+            if ($decision === 'activar' && !$participacionVigente) {
                 $this->db->rollBack();
-                $this->json(['success' => false, 'message' => 'La participación o temporada ya no está vigente.'], 409);
+                $this->json(['success' => false, 'message' => 'La participación o temporada ya no está vigente. Solo puedes cerrar el trámite con rechazo.'], 409);
                 return;
             }
 
