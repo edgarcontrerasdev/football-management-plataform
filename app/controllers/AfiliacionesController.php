@@ -124,6 +124,149 @@ final class AfiliacionesController
     }
 
 
+    private function organismoGestorId(int $ligaId): ?int
+    {
+        $stmt = $this->db->prepare("
+            SELECT organismo_id
+            FROM tb_liga_organismos
+            WHERE liga_id = :liga_id AND estado = 'activo' AND es_gestor = 1
+            ORDER BY id DESC LIMIT 1
+        ");
+        $stmt->execute([':liga_id' => $ligaId]);
+        $id = $stmt->fetchColumn();
+        return $id ? (int) $id : null;
+    }
+
+    /**
+     * Reutiliza el centro institucional de comunicaciones para avisar a usuarios
+     * asignados al equipo, liga u organismo implicados en una autorización.
+     */
+    private function notificarAutorizacionAfiliacion(
+        int $solicitudId,
+        int $ligaId,
+        int $equipoId,
+        array $rolesDestino,
+        string $asunto,
+        string $mensaje,
+        int $usuarioEmisor,
+        string $tipo = 'solicitud_preafiliacion'
+    ): void {
+        $organismoId = $this->organismoGestorId($ligaId);
+        $comunicacion = $this->db->prepare("
+            INSERT INTO tb_comunicaciones
+                (organismo_id, tipo, origen_modulo, origen_entidad, origen_entidad_id,
+                 asunto, mensaje, prioridad, requiere_atencion, estado, usuario_emisor_id)
+            VALUES
+                (:organismo_id, :tipo, 'afiliaciones', 'autorizacion_afiliacion_equipo',
+                 :solicitud_id, :asunto, :mensaje, 'normal', 1, 'pendiente', :usuario_emisor_id)
+        ");
+        $comunicacion->execute([
+            ':organismo_id' => $organismoId,
+            ':tipo' => $tipo,
+            ':solicitud_id' => $solicitudId,
+            ':asunto' => $asunto,
+            ':mensaje' => $mensaje,
+            ':usuario_emisor_id' => $usuarioEmisor
+        ]);
+        $comunicacionId = (int) $this->db->lastInsertId();
+
+        $conditions = [];
+        $params = [];
+        $rolesDestino = array_values(array_unique($rolesDestino));
+        foreach ($rolesDestino as $i => $rol) {
+            if ($rol === 'LIGA') {
+                $tipoEntidad = 'liga';
+                $entidadId = $ligaId;
+            } elseif ($rol === 'ORGANISMO' && $organismoId !== null) {
+                $tipoEntidad = 'organismo';
+                $entidadId = $organismoId;
+            } elseif ($rol === 'EQUIPO') {
+                $tipoEntidad = 'equipo';
+                $entidadId = $equipoId;
+            } else {
+                continue;
+            }
+
+            $conditions[] = "(ua.tipo_entidad = :tipo_entidad_{$i}
+                AND ua.entidad_id = :entidad_id_{$i}
+                AND r.clave = :rol_clave_{$i})";
+            $params[":tipo_entidad_{$i}"] = $tipoEntidad;
+            $params[":entidad_id_{$i}"] = $entidadId;
+            $params[":rol_clave_{$i}"] = $rol;
+        }
+
+        $destinatariosIds = [];
+        if ($conditions) {
+            $stmt = $this->db->prepare("
+                SELECT DISTINCT ua.usuario_id
+                FROM tb_usuario_alcances ua
+                INNER JOIN tb_usuarios u ON u.id = ua.usuario_id AND u.estado = 'activo'
+                INNER JOIN tb_roles r ON r.id = u.rol_id AND r.estado = 'activo'
+                WHERE ua.estado = 'activo'
+                  AND (ua.fecha_inicio IS NULL OR ua.fecha_inicio <= CURDATE())
+                  AND (ua.fecha_fin IS NULL OR ua.fecha_fin >= CURDATE())
+                  AND (" . implode(' OR ', $conditions) . ")
+            ");
+            $stmt->execute($params);
+            $destinatariosIds = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+        }
+
+        $insertarUsuario = $this->db->prepare("
+            INSERT INTO tb_comunicacion_destinatarios
+                (comunicacion_id, tipo_destinatario, usuario_id, fecha_envio, estado)
+            VALUES (:comunicacion_id, 'usuario', :usuario_id, NOW(), 'pendiente')
+        ");
+        foreach ($destinatariosIds as $destinatarioId) {
+            $insertarUsuario->execute([
+                ':comunicacion_id' => $comunicacionId,
+                ':usuario_id' => $destinatarioId
+            ]);
+        }
+
+        if (!$destinatariosIds) {
+            $entidades = [];
+            if (in_array('LIGA', $rolesDestino, true)) {
+                $entidades[] = $ligaId;
+            }
+            if (in_array('ORGANISMO', $rolesDestino, true) && $organismoId !== null) {
+                $entidades[] = $organismoId;
+            }
+            if (in_array('EQUIPO', $rolesDestino, true)) {
+                $entidades[] = $equipoId;
+            }
+            $insertarEntidad = $this->db->prepare("
+                INSERT INTO tb_comunicacion_destinatarios
+                    (comunicacion_id, tipo_destinatario, entidad_id, fecha_envio, estado)
+                VALUES (:comunicacion_id, 'entidad', :entidad_id, NOW(), 'pendiente')
+            ");
+            foreach (array_unique($entidades) as $entidadId) {
+                $insertarEntidad->execute([
+                    ':comunicacion_id' => $comunicacionId,
+                    ':entidad_id' => $entidadId
+                ]);
+            }
+        }
+    }
+
+    private function cerrarAvisoAutorizacionAfiliacion(int $solicitudId, string $observaciones): void
+    {
+        $stmt = $this->db->prepare("
+            UPDATE tb_comunicacion_destinatarios cd
+            INNER JOIN tb_comunicaciones c ON c.id = cd.comunicacion_id
+            SET cd.estado = 'atendida',
+                cd.fecha_atencion = NOW(),
+                cd.observaciones = :observaciones,
+                c.estado = 'atendida'
+            WHERE c.origen_modulo = 'afiliaciones'
+              AND c.origen_entidad = 'autorizacion_afiliacion_equipo'
+              AND c.origen_entidad_id = :solicitud_id
+        ");
+        $stmt->execute([
+            ':observaciones' => $observaciones,
+            ':solicitud_id' => $solicitudId
+        ]);
+    }
+
     /** Pantalla principal del módulo y datos para solicitudes/consentimientos. */
     public function index(): void
     {
