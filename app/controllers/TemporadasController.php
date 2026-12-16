@@ -237,7 +237,7 @@ class TemporadasController{
        
         //tabla final
         $tableData = TableService::make($temporadas, 'temporadas', [
-            'read_only' => (Auth::user()['rol_clave'] ?? '') === 'ADMIN'
+            'read_only' => in_array((Auth::user()['rol_clave'] ?? ''), ['ADMIN', 'SUPERVISOR'], true)
         ]);
         $columns = $tableData['columns'];
         $rows = $tableData['rows'];
