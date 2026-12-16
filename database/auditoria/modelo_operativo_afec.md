@@ -10,7 +10,7 @@ Alinear AFEC-LAP con el proceso institucional real sin reemplazar las entidades 
 - **ORGANISMO**: administra los organismos que tiene asignados; crea ligas y temporadas propias; consulta las ligas gestionadas, sus equipos y plantillas; puede solicitar la incorporación de equipos a una liga.
 - **LIGA**: administra su liga; registra equipos propios; inscribe equipos en temporadas activas; consulta sus plantillas y atiende solicitudes de incorporación de equipos.
 - **EQUIPO**: administra su equipo y solicita la preafiliación de jugadores; consulta sus solicitudes y plantilla.
-- **SUPERVISOR**: rol de consulta y supervisión únicamente cuando tenga alcances explícitos. No debe recibir permisos implícitos por el solo hecho de tener el rol.
+- **SUPERVISOR**: rol previsto para consulta y supervisión con alcances explícitos. Su alta desde la interfaz está deshabilitada en esta fase hasta definir y probar su asignación institucional.
 
 ## Separación de conceptos
 
@@ -69,17 +69,17 @@ Un usuario no debe obtener acceso a una entidad solo porque alguien haya escrito
 
 ## Matriz resumida de autorización
 
-| Operación | ADMIN | ORGANISMO | LIGA | EQUIPO |
+| Operación | ADMIN | ORGANISMO | LIGA | EQUIPO | SUPERVISOR |
 |---|---|---|---|---|
-| Crear organismo | Sí, con responsable designado | No | No | No |
-| Crear liga | Sí | Sí, dentro de su ámbito | No | No |
-| Crear temporada de organismo | Sí | Sí, dentro de su ámbito | No | No |
-| Crear equipo propio | Sí, sujeto a autorización cuando aplique | Solicita incorporación | Sí | No |
-| Solicitar incorporación de equipo a liga | Sí | Sí | No | No |
-| Resolver solicitud de incorporación | Consulta/administración excepcional trazable | No, salvo que también sea la liga resolutora | Sí, liga propietaria | No |
-| Consultar equipos y plantillas | Global | Ligas gestionadas | Su liga | Su equipo |
-| Solicitar preafiliación | Solo en representación autorizada | Solo con autorización del equipo | Solo con autorización del equipo | Sí |
-| Crear y asignar usuarios | Global | Dentro de su ámbito | No en esta fase | No |
+| Crear organismo | Sí, con responsable designado | No | No | No | No |
+| Crear liga | Sí, independiente | Sí, dentro de su ámbito | No | No | No |
+| Crear temporada de organismo | Sí, como propuesta | Sí, dentro de su ámbito | No | No | No |
+| Crear equipo propio | Sí, sujeto a autorización cuando aplique | Solicita incorporación | Sí | No | No |
+| Solicitar incorporación de equipo a liga | Sí | Sí | No | No | No |
+| Resolver solicitud de incorporación | Consulta/administración excepcional trazable | No, salvo que también sea la liga resolutora | Sí, liga propietaria | No | No |
+| Consultar equipos y plantillas | Global | Ligas gestionadas | Su liga | Su equipo | Solo con alcance explícito |
+| Solicitar preafiliación | Solo en representación autorizada | Solo con autorización del equipo | Solo con autorización del equipo | Sí | No |
+| Crear y asignar usuarios | Global | Dentro de su ámbito | No en esta fase | No | No |
 
 ## Hallazgos y estado de implementación en la rama feature
 
