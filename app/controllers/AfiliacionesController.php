@@ -367,6 +367,27 @@ final class AfiliacionesController
             $ids = $this->equiposDelUsuario();
             if ($ids) {
                 $marks = implode(',', array_fill(0, count($ids), '?'));
+                $stmtParticipaciones = $this->db->prepare("
+                    SELECT le.id AS liga_equipo_id, le.equipo_id, e.nombre AS equipo,
+                           l.nombre AS liga, t.temporada
+                    FROM tb_liga_equipos le
+                    INNER JOIN tb_equipos e ON e.id = le.equipo_id
+                    INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                    INNER JOIN tb_ligas l ON l.id = lt.liga_id
+                    INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+                    WHERE le.equipo_id IN ($marks)
+                      AND le.estado_participacion = 'activo'
+                      AND lt.estado = 'activo'
+                      AND t.estado = 'activa'
+                      AND t.es_actual = 1
+                    ORDER BY l.nombre, t.temporada
+                ");
+                $stmtParticipaciones->execute($ids);
+                $participaciones = $stmtParticipaciones->fetchAll(PDO::FETCH_ASSOC);
+                $rolesFuncionales = $this->db->query("
+                    SELECT id, nombre FROM tb_roles_funcionales
+                    WHERE estado = 'activo' ORDER BY nombre
+                ")->fetchAll(PDO::FETCH_ASSOC);
                 $stmt = $this->db->prepare("
                     SELECT au.id, au.rol_solicitante, au.created_at,
                            a.nombres, a.apellido_paterno, a.apellido_materno,
