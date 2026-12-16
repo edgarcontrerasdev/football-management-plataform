@@ -22,6 +22,12 @@ class User
                 r.clave AS rol_clave,
                 r.nombre AS rol_nombre,
                 (
+                    SELECT COUNT(*)
+                    FROM tb_usuario_alcances uap
+                    WHERE uap.usuario_id = u.id
+                      AND uap.estado = 'pendiente'
+                ) AS asignaciones_pendientes,
+                (
                     SELECT COALESCE(ua.organismo_id, CASE WHEN ua.tipo_entidad = 'organismo' THEN ua.entidad_id END)
                     FROM tb_usuario_alcances ua
                     WHERE ua.usuario_id = u.id
