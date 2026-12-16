@@ -170,6 +170,31 @@ INNER JOIN tb_ligas l ON l.id = lt.liga_id
 LEFT JOIN tb_organismos o ON o.id = s.organismo_id
 ORDER BY s.created_at DESC, s.id DESC;
 
+-- B11. Permisos de ruta sin asignación a los roles base.
+-- Requiere 20261216_matriz_permisos_base.sql.
+SELECT r.clave AS rol, p.clave AS permiso
+FROM tb_roles r
+CROSS JOIN tb_permisos p
+LEFT JOIN tb_rol_permisos rp
+    ON rp.rol_id = r.id AND rp.permiso_id = p.id
+WHERE rp.id IS NULL
+  AND (
+      (r.clave = 'ADMIN')
+      OR (r.clave = 'ORGANISMO' AND p.clave IN (
+          'temporadas.ver', 'ligas.ver', 'equipos.ver', 'torneos.ver',
+          'afiliaciones.ver', 'organismos.ver', 'usuarios.ver'
+      ))
+      OR (r.clave = 'LIGA' AND p.clave IN (
+          'temporadas.ver', 'ligas.ver', 'liga.ver', 'equipos.ver',
+          'torneos.ver', 'afiliaciones.ver'
+      ))
+      OR (r.clave = 'EQUIPO' AND p.clave IN ('equipos.ver', 'afiliaciones.ver'))
+      OR (r.clave = 'SUPERVISOR' AND p.clave IN (
+          'temporadas.ver', 'equipos.ver', 'torneos.ver', 'organismos.ver', 'clubes.ver'
+      ))
+  )
+ORDER BY r.clave, p.clave;
+
 -- ============================================================================
 -- FIN. Cualquier resultado debe documentarse y resolverse antes de crear
 -- restricciones unicas adicionales o habilitar cambios sobre datos historicos.
