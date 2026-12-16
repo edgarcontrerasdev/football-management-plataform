@@ -886,6 +886,10 @@ final class AfiliacionesController
                 (int) Auth::id(),
                 'respuesta_preafiliacion'
             );
+            $this->notificarUsuarioSolicitante(
+                $solicitudId,
+                (int) $solicitud['usuario_solicitante_id']
+            );
 
             $this->db->commit();
             $this->json([
@@ -1065,6 +1069,10 @@ final class AfiliacionesController
                 (int) Auth::id(),
                 'respuesta_preafiliacion'
             );
+            $this->notificarUsuarioSolicitante(
+                $solicitudId,
+                (int) $solicitud['usuario_solicitante_id']
+            );
 
             $this->db->commit();
             $this->json([
@@ -1227,12 +1235,14 @@ final class AfiliacionesController
             ]);
 
             $solicitudStmt = $this->db->prepare("
-                SELECT id FROM tb_autorizaciones_afiliacion_equipo
+                SELECT id, usuario_solicitante_id, rol_solicitante
+                FROM tb_autorizaciones_afiliacion_equipo
                 WHERE afiliacion_id = :afiliacion_id
                 ORDER BY id DESC LIMIT 1
             ");
             $solicitudStmt->execute([':afiliacion_id' => $afiliacionId]);
-            $solicitudId = (int) $solicitudStmt->fetchColumn();
+            $solicitud = $solicitudStmt->fetch(PDO::FETCH_ASSOC);
+            $solicitudId = (int) ($solicitud['id'] ?? 0);
             if ($solicitudId > 0) {
                 $mensaje = $activar
                     ? 'La afiliación de ' . $afiliacion['equipo'] . ' fue validada y activada oficialmente.'
@@ -1247,6 +1257,12 @@ final class AfiliacionesController
                     (int) Auth::id(),
                     'resultado_afiliacion'
                 );
+                if (($solicitud['rol_solicitante'] ?? '') === 'EQUIPO') {
+                    $this->notificarUsuarioSolicitante(
+                        $solicitudId,
+                        (int) $solicitud['usuario_solicitante_id']
+                    );
+                }
             }
 
             $this->db->commit();
