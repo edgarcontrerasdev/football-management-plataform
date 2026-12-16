@@ -7,6 +7,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const teamBox = document.getElementById('boxEquipo');
     const league = document.getElementById('liga_id');
     const team = document.getElementById('equipo_id');
+    let preselectedLeague = league?.dataset.selected || '';
+    let preselectedTeam = team?.dataset.selected || '';
 
     const roleKey = () => role?.selectedOptions[0]?.dataset.roleKey || '';
     const orgId = () => org?.value || '';
@@ -39,6 +41,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const items = await response.json();
         if (!response.ok || !Array.isArray(items)) throw new Error(items.mensaje || 'No fue posible cargar las ligas.');
         fill(league, items, 'Selecciona una liga');
+        if (preselectedLeague) {
+            league.value = preselectedLeague;
+            preselectedLeague = '';
+            if (league.value && roleKey() === 'EQUIPO') await loadTeams();
+        }
     };
 
     const loadTeams = async () => {
@@ -51,6 +58,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const items = await response.json();
         if (!response.ok || !Array.isArray(items)) throw new Error(items.mensaje || 'No fue posible cargar los equipos.');
         fill(team, items, 'Selecciona un equipo');
+        if (preselectedTeam) {
+            team.value = preselectedTeam;
+            preselectedTeam = '';
+        }
     };
 
     const sync = async () => {
