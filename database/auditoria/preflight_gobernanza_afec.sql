@@ -26,7 +26,7 @@ FROM tb_organismos
 WHERE id = 1;
 
 -- A2. La migracion inicial fue escrita para una sola temporada preexistente.
--- Si devuelve un total distinto de 1, detenerse y revisar el UPDATE que asigna
+-- Si devuelve un total distinto de 1, detenerse y revisar la asignación masiva que establece
 -- organismo_id=1 a TODAS las temporadas.
 SELECT COUNT(*) AS total_temporadas,
        GROUP_CONCAT(id ORDER BY id) AS temporada_ids
