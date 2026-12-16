@@ -75,6 +75,7 @@ class TorneosController{
               AND lt.estado = 'activo'
               AND t.estado = 'activa'
               AND t.es_actual = 1
+                  AND l.estado = 'activo'
             LIMIT 1
         ");
         $stmt->execute([
@@ -299,11 +300,13 @@ class TorneosController{
             $stmt = $this->db->prepare("
                 SELECT lt.liga_id, lt.temporada_id, t.temporada
                 FROM tb_liga_temporadas lt
+                INNER JOIN tb_ligas l ON l.id = lt.liga_id
                 INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
                 WHERE lt.liga_id IN (" . implode(',', $holders) . ")
                   AND lt.estado = 'activo'
                   AND t.estado = 'activa'
               AND t.es_actual = 1
+                  AND l.estado = 'activo'
                 ORDER BY t.fecha_inicio DESC
             ");
             $stmt->execute($params);
@@ -390,6 +393,7 @@ class TorneosController{
             SELECT t.estado AS estado_temporada, t.es_actual, lt.estado AS estado_vinculacion, l.estado AS estado_liga
             FROM tb_torneos tor
             INNER JOIN tb_liga_temporadas lt ON lt.id = tor.liga_temporada_id
+            INNER JOIN tb_ligas l ON l.id = lt.liga_id
             INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
             WHERE tor.id = :id
             LIMIT 1
