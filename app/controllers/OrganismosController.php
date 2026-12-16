@@ -195,7 +195,8 @@ class OrganismosController
             'ligas' => $this->organismoModel->obtenerLigas($id),
             'ligasDisponibles' => $this->organismoModel->listarLigasDisponibles($id),
             'solicitudesVinculacion' => $this->organismoModel->listarSolicitudesVinculacion($id),
-            'errorRelacion' => $errorRelacion
+            'errorRelacion' => $errorRelacion,
+            'soloLectura' => Auth::role() === 'SUPERVISOR'
         ]);
     }
 
