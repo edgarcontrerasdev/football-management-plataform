@@ -716,7 +716,16 @@ class UsersController
     public function misAsignaciones(): void
     {
         $asignaciones = $this->userModel->listarAsignacionesPendientes((int) Auth::id());
-        $alcancesActivos = $this->userModel->contarAlcancesActivos((int) Auth::id());
+        $tipoAlcanceRequerido = match (Auth::role()) {
+            'ORGANISMO' => 'organismo',
+            'LIGA' => 'liga',
+            'EQUIPO' => 'equipo',
+            default => null
+        };
+        $alcancesActivos = $this->userModel->contarAlcancesActivos(
+            (int) Auth::id(),
+            $tipoAlcanceRequerido
+        );
         $viewPath = ROOT_PATH . '/admin/views/pages/users/asignaciones.php';
         include ROOT_PATH . '/admin/views/layout.php';
     }
