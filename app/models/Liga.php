@@ -929,6 +929,7 @@ class Liga
                   AND lt.temporada_id = :temporada_id
                   AND lt.estado = 'activo'
                   AND t.estado = 'activa'
+                  AND t.es_actual = 1
                 FOR UPDATE
             ");
             $temporada->execute([
@@ -977,6 +978,7 @@ class Liga
                   AND lt.temporada_id = :temporada_id
                   AND lt.estado = 'activo'
                   AND t.estado = 'activa'
+                  AND t.es_actual = 1
                 LIMIT 1
             ");
             $stmt->execute([
@@ -1042,6 +1044,7 @@ class Liga
                   AND le.estado_participacion = 'pendiente'
                   AND lt.estado = 'activo'
                   AND t.estado = 'activa'
+                  AND t.es_actual = 1
                 FOR UPDATE
             ");
             $consulta->execute([
@@ -1135,6 +1138,7 @@ class Liga
                   AND e.liga_id = :liga_propietaria
                   AND lt.estado = 'activo'
                   AND t.estado = 'activa'
+                  AND t.es_actual = 1
                 FOR UPDATE
             ");
             $consulta->execute([
