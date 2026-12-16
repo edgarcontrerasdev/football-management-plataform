@@ -532,6 +532,16 @@ class User
                         if (!$vinculoStmt->fetchColumn()) {
                             throw new RuntimeException('El vínculo gestor de la liga ya no está vigente.');
                         }
+                    } else {
+                        $vinculoStmt = $this->pdo->prepare("
+                            SELECT id FROM tb_liga_organismos
+                            WHERE liga_id = :liga_id AND estado = 'activo'
+                            LIMIT 1 FOR UPDATE
+                        ");
+                        $vinculoStmt->execute([':liga_id' => $entidadId]);
+                        if ($vinculoStmt->fetchColumn()) {
+                            throw new RuntimeException('La liga ya no es independiente; solicita una nueva asignación dentro del organismo gestor.');
+                        }
                     }
                 } elseif ($tipo === 'equipo') {
                     $participacionStmt = $this->pdo->prepare("
@@ -542,12 +552,21 @@ class User
                           AND le.estado_participacion = 'activo'
                           AND lt.estado = 'activo'
                           AND (
-                              :organismo_id IS NULL
-                              OR EXISTS (
-                                  SELECT 1 FROM tb_liga_organismos lo
-                                  WHERE lo.liga_id = lt.liga_id
-                                    AND lo.organismo_id = :organismo_id_vinculo
-                                    AND lo.estado = 'activo' AND lo.es_gestor = 1
+                              (
+                                  :organismo_id_scope IS NULL
+                                  AND NOT EXISTS (
+                                      SELECT 1 FROM tb_liga_organismos lo_ind
+                                      WHERE lo_ind.liga_id = lt.liga_id AND lo_ind.estado = 'activo'
+                                  )
+                              )
+                              OR (
+                                  :organismo_id_scope IS NOT NULL
+                                  AND EXISTS (
+                                      SELECT 1 FROM tb_liga_organismos lo
+                                      WHERE lo.liga_id = lt.liga_id
+                                        AND lo.organismo_id = :organismo_id_vinculo
+                                        AND lo.estado = 'activo' AND lo.es_gestor = 1
+                                  )
                               )
                           )
                         LIMIT 1 FOR UPDATE
