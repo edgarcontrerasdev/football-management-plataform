@@ -1255,19 +1255,29 @@ class Liga
         $this->pdo->beginTransaction();
         try {
             $consulta = $this->pdo->prepare("
-                SELECT lt.temporada_id, t.temporada, t.estado AS estado_temporada
+                SELECT lt.temporada_id, t.temporada, t.estado AS estado_temporada,
+                       t.es_actual, l.estado AS estado_liga
                 FROM tb_liga_temporadas lt
                 INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
-                INNER JOIN tb_ligas l ON l.id = lt.liga_id AND l.estado = 'activo'
+                INNER JOIN tb_ligas l ON l.id = lt.liga_id
                 WHERE lt.id = :id
                   AND lt.liga_id = :liga_id
                   AND lt.estado = 'pendiente'
-                  AND t.estado IN ('borrador', 'planeada', 'activa')
                 FOR UPDATE
             ");
             $consulta->execute([':id' => $ligaTemporadaId, ':liga_id' => $ligaId]);
             $registro = $consulta->fetch(PDO::FETCH_ASSOC);
             if (!$registro) {
+                $this->pdo->rollBack();
+                return false;
+            }
+            if (
+                $estado === 'activo'
+                && (
+                    $registro['estado_liga'] !== 'activo'
+                    || !in_array($registro['estado_temporada'], ['borrador', 'planeada', 'activa'], true)
+                )
+            ) {
                 $this->pdo->rollBack();
                 return false;
             }
