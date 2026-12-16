@@ -176,6 +176,63 @@
             exit;
         }
 
+        private function ligasParaSolicitudAlta(): array
+        {
+            if (Auth::role() === 'ADMIN') {
+                return $this->db->query("
+                    SELECT id, nombre
+                    FROM tb_ligas
+                    WHERE estado = 'activo'
+                    ORDER BY nombre
+                ")->fetchAll(PDO::FETCH_ASSOC);
+            }
+
+            if (Auth::role() !== 'ORGANISMO') {
+                return [];
+            }
+
+            $organismoIds = $this->authorization->getScopedEntityIds('organismo') ?? [];
+            if (!$organismoIds) {
+                return [];
+            }
+            $marks = [];
+            $params = [];
+            foreach (array_values($organismoIds) as $i => $id) {
+                $key = ':organismo_' . $i;
+                $marks[] = $key;
+                $params[$key] = (int) $id;
+            }
+            $stmt = $this->db->prepare("
+                SELECT DISTINCT l.id, l.nombre
+                FROM tb_ligas l
+                INNER JOIN tb_liga_organismos lo ON lo.liga_id = l.id
+                WHERE lo.organismo_id IN (" . implode(',', $marks) . ")
+                  AND lo.estado = 'activo' AND lo.es_gestor = 1
+                  AND l.estado = 'activo'
+                ORDER BY l.nombre
+            ");
+            $stmt->execute($params);
+            return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        }
+
+        private function ligaTemporadaActivaParaLiga(int $ligaId): ?array
+        {
+            $stmt = $this->db->prepare("
+                SELECT lt.id AS liga_temporada_id, t.id AS temporada_id,
+                       t.temporada, t.fecha_inicio, t.fecha_fin
+                FROM tb_liga_temporadas lt
+                INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+                WHERE lt.liga_id = :liga_id
+                  AND lt.estado = 'activo'
+                  AND t.estado = 'activa'
+                  AND t.es_actual = 1
+                ORDER BY t.id DESC
+                LIMIT 1
+            ");
+            $stmt->execute([':liga_id' => $ligaId]);
+            return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+        }
+
         private function temporadaActivaParaLiga(int $ligaId): ?int
         {
             $stmt = $this->db->prepare("
@@ -184,6 +241,7 @@
                 INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
                 WHERE lt.liga_id = :liga_id
                   AND lt.estado = 'activo'
+                  AND t.estado = 'activa'
                   AND t.es_actual = 1
                 ORDER BY t.id DESC
                 LIMIT 1
