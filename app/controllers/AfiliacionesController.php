@@ -297,7 +297,7 @@ final class AfiliacionesController
                     INNER JOIN tb_ligas l ON l.id = lt.liga_id
                     INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
                     WHERE lt.liga_id IN ($marks)
-                      AND lt.estado = 'activo' AND t.estado = 'activa'
+                      AND lt.estado = 'activo' AND t.estado = 'activa' AND t.es_actual = 1
                       AND le.estado_participacion = 'activo'
                     ORDER BY l.nombre, e.nombre
                 ");
@@ -321,7 +321,7 @@ final class AfiliacionesController
                       AND au.rol_solicitante = 'EQUIPO'
                       AND lt.liga_id IN ($marks)
                       AND le.estado_participacion = 'activo'
-                      AND lt.estado = 'activo' AND t.estado = 'activa'
+                      AND lt.estado = 'activo' AND t.estado = 'activa' AND t.es_actual = 1
                     ORDER BY au.created_at
                 ");
                 $stmtRevision->execute($ligas);
@@ -352,7 +352,7 @@ final class AfiliacionesController
                       AND af.estado_tramite = 'en_proceso'
                       AND lt.liga_id IN ($marks)
                       AND le.estado_participacion = 'activo'
-                      AND lt.estado = 'activo' AND t.estado = 'activa'
+                      AND lt.estado = 'activo' AND t.estado = 'activa' AND t.es_actual = 1
                     ORDER BY tr.fecha_inicio, af.id
                 ");
                 $stmtTramites->execute($ligas);
@@ -952,7 +952,7 @@ final class AfiliacionesController
                     INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
                     WHERE le.id = :participacion AND le.equipo_id = :equipo
                       AND le.estado_participacion = 'activo'
-                      AND lt.estado = 'activo' AND t.estado = 'activa'
+                      AND lt.estado = 'activo' AND t.estado = 'activa' AND t.es_actual = 1
                     LIMIT 1
                     FOR UPDATE
                 ");
