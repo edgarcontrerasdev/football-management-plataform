@@ -285,7 +285,16 @@ class Router
         // Una cuenta institucional sin ningún alcance aceptado no puede
         // entrar al panel general ni consultar datos fuera de su asignación.
         // Se permite únicamente revisar y responder sus propias propuestas.
-        $alcancesActivos = $userModel->contarAlcancesActivos((int) Auth::id());
+        $tipoAlcanceRequerido = match ($this->rol) {
+            'ORGANISMO' => 'organismo',
+            'LIGA' => 'liga',
+            'EQUIPO' => 'equipo',
+            default => null
+        };
+        $alcancesActivos = $userModel->contarAlcancesActivos(
+            (int) Auth::id(),
+            $tipoAlcanceRequerido
+        );
         if ($this->rol !== 'ADMIN' && $alcancesActivos === 0) {
             if ($this->page !== 'asignaciones') {
                 $this->page = 'asignaciones';
