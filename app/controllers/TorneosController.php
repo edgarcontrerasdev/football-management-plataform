@@ -113,9 +113,10 @@ class TorneosController{
             $motivoBloqueo = 'El torneo está finalizado o cancelado y su historial ya no puede modificarse.';
         } else {
             $vigencia = $this->db->prepare("
-                SELECT t.estado AS estado_temporada, t.es_actual, lt.estado AS estado_vinculacion
+                SELECT t.estado AS estado_temporada, t.es_actual, lt.estado AS estado_vinculacion, l.estado AS estado_liga
                 FROM tb_torneos tor
                 INNER JOIN tb_liga_temporadas lt ON lt.id = tor.liga_temporada_id
+                INNER JOIN tb_ligas l ON l.id = lt.liga_id
                 INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
                 WHERE tor.id = :id
                 LIMIT 1
@@ -127,6 +128,7 @@ class TorneosController{
                 || $estado['estado_temporada'] !== 'activa'
                 || (int) ($estado['es_actual'] ?? 0) !== 1
                 || $estado['estado_vinculacion'] !== 'activo'
+                || $estado['estado_liga'] !== 'activo'
             ) {
                 $motivoBloqueo = 'La temporada o la vinculación de la liga ya no está activa. El torneo se conserva como histórico.';
             }
@@ -385,7 +387,7 @@ class TorneosController{
         }
         $idLigaTorneo = (int) $torneo['liga_id'];
         $vigenciaTorneo = $this->db->prepare("
-            SELECT t.estado AS estado_temporada, t.es_actual, lt.estado AS estado_vinculacion
+            SELECT t.estado AS estado_temporada, t.es_actual, lt.estado AS estado_vinculacion, l.estado AS estado_liga
             FROM tb_torneos tor
             INNER JOIN tb_liga_temporadas lt ON lt.id = tor.liga_temporada_id
             INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
@@ -397,6 +399,7 @@ class TorneosController{
         $esHistorico = in_array(strtolower((string) ($torneo['estado'] ?? '')), ['finalizado', 'cancelado'], true)
             || ($estadosVigencia['estado_temporada'] ?? '') !== 'activa'
             || ($estadosVigencia['estado_vinculacion'] ?? '') !== 'activo'
+            || ($estadosVigencia['estado_liga'] ?? '') !== 'activo'
             || (int) ($estadosVigencia['es_actual'] ?? 0) !== 1;
         $puedeGestionar = $this->puedeGestionarLiga($idLigaTorneo) && !$esHistorico;
 
@@ -484,9 +487,10 @@ class TorneosController{
             $this->db->beginTransaction();
 
             $bloqueoTorneo = $this->db->prepare("
-                SELECT tor.estado, t.estado AS estado_temporada, t.es_actual, lt.estado AS estado_vinculacion
+                SELECT tor.estado, t.estado AS estado_temporada, t.es_actual, lt.estado AS estado_vinculacion, l.estado AS estado_liga
                 FROM tb_torneos tor
                 INNER JOIN tb_liga_temporadas lt ON lt.id = tor.liga_temporada_id
+                INNER JOIN tb_ligas l ON l.id = lt.liga_id
                 INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
                 WHERE tor.id = :id
                 FOR UPDATE
@@ -497,7 +501,8 @@ class TorneosController{
                 || in_array(strtolower((string) $estadoTorneo['estado']), ['finalizado', 'cancelado'], true)
                 || $estadoTorneo['estado_temporada'] !== 'activa'
                 || (int) ($estadoTorneo['es_actual'] ?? 0) !== 1
-                || $estadoTorneo['estado_vinculacion'] !== 'activo') {
+                || $estadoTorneo['estado_vinculacion'] !== 'activo'
+                || $estadoTorneo['estado_liga'] !== 'activo') {
                 $this->db->rollBack();
                 http_response_code(409);
                 echo json_encode(['success' => false, 'msj' => 'El torneo ya no admite modificaciones.']);
@@ -809,9 +814,11 @@ class TorneosController{
                 SELECT tor.estado,
                        temp.estado AS estado_temporada,
                        temp.es_actual,
-                       lt.estado AS estado_vinculacion
+                       lt.estado AS estado_vinculacion,
+                       l.estado AS estado_liga
                 FROM tb_torneos tor
                 INNER JOIN tb_liga_temporadas lt ON lt.id = tor.liga_temporada_id
+                INNER JOIN tb_ligas l ON l.id = lt.liga_id
                 INNER JOIN tb_temporadas temp ON temp.id = lt.temporada_id
                 WHERE tor.id = :id
                 FOR UPDATE
@@ -823,7 +830,8 @@ class TorneosController{
                 || in_array($estadoTorneo, ['finalizado', 'cancelado'], true)
                 || ($vigenciaTorneo['estado_temporada'] ?? '') !== 'activa'
                 || (int) ($vigenciaTorneo['es_actual'] ?? 0) !== 1
-                || ($vigenciaTorneo['estado_vinculacion'] ?? '') !== 'activo') {
+                || ($vigenciaTorneo['estado_vinculacion'] ?? '') !== 'activo'
+                || ($vigenciaTorneo['estado_liga'] ?? '') !== 'activo') {
                 $this->db->rollBack();
                 http_response_code(409);
                 echo json_encode(['success' => false, 'msg' => 'El torneo ya no admite modificaciones.']);
