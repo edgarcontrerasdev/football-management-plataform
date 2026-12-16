@@ -59,15 +59,22 @@ final class AfiliacionesController
             ")->fetchAll(PDO::FETCH_COLUMN));
         }
         if ($rol === 'LIGA') {
-            return array_map('intval', $this->authorization->getScopedEntityIds('liga') ?? []);
+            $ids = array_map('intval', $this->authorization->getScopedEntityIds('liga') ?? []);
+            if (!$ids) return [];
+            $marks = implode(',', array_fill(0, count($ids), '?'));
+            $stmt = $this->db->prepare("SELECT id FROM tb_ligas WHERE estado = 'activo' AND id IN ($marks)");
+            $stmt->execute($ids);
+            return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
         }
         if ($rol === 'ORGANISMO') {
             $organismos = array_map('intval', $this->authorization->getScopedEntityIds('organismo') ?? []);
             if (!$organismos) return [];
             $marks = implode(',', array_fill(0, count($organismos), '?'));
             $stmt = $this->db->prepare("
-                SELECT DISTINCT liga_id FROM tb_liga_organismos
-                WHERE organismo_id IN ($marks) AND estado = 'activo' AND es_gestor = 1
+                SELECT DISTINCT lo.liga_id
+                FROM tb_liga_organismos lo
+                INNER JOIN tb_ligas l ON l.id = lo.liga_id AND l.estado = 'activo'
+                WHERE lo.organismo_id IN ($marks) AND lo.estado = 'activo' AND lo.es_gestor = 1
             ");
             $stmt->execute($organismos);
             return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
@@ -80,8 +87,10 @@ final class AfiliacionesController
                 SELECT DISTINCT lt.liga_id
                 FROM tb_liga_equipos le
                 INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                INNER JOIN tb_ligas l ON l.id = lt.liga_id
                 INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
                 WHERE le.equipo_id IN ($marks)
+                  AND l.estado = 'activo'
                   AND le.estado_participacion = 'activo'
                   AND lt.estado = 'activo'
                   AND t.estado = 'activa'
@@ -330,6 +339,7 @@ final class AfiliacionesController
                     INNER JOIN tb_ligas l ON l.id = lt.liga_id
                     INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
                     WHERE lt.liga_id IN ($marks)
+                      AND l.estado = 'activo'
                       AND lt.estado = 'activo' AND t.estado = 'activa' AND t.es_actual = 1
                       AND le.estado_participacion = 'activo'
                     ORDER BY l.nombre, e.nombre
@@ -341,7 +351,7 @@ final class AfiliacionesController
                     SELECT au.id, au.equipo_id, au.liga_equipo_id, au.afiliado_id,
                            au.created_at, a.nombres, a.apellido_paterno, a.apellido_materno,
                            rf.nombre AS rol_funcional, e.nombre AS equipo,
-                           l.nombre AS liga, t.temporada,
+                           l.nombre AS liga, t.temporada, l.estado AS estado_liga,
                            le.estado_participacion, lt.estado AS estado_vinculo,
                            t.estado AS estado_temporada, t.es_actual
                     FROM tb_autorizaciones_afiliacion_equipo au
@@ -425,7 +435,7 @@ final class AfiliacionesController
                     SELECT au.id, au.rol_solicitante, au.created_at,
                            a.nombres, a.apellido_paterno, a.apellido_materno,
                            rf.nombre AS rol_funcional, l.nombre AS liga,
-                           t.temporada, au.afiliado_id,
+                           t.temporada, au.afiliado_id, l.estado AS estado_liga,
                            le.estado_participacion, lt.estado AS estado_vinculo,
                            t.estado AS estado_temporada, t.es_actual
                     FROM tb_autorizaciones_afiliacion_equipo au
@@ -619,12 +629,14 @@ final class AfiliacionesController
                        lt.estado AS estado_temporada, t.estado AS estado_general
                 FROM tb_liga_equipos le
                 INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                INNER JOIN tb_ligas l ON l.id = lt.liga_id
                 INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
                 WHERE le.id = :id
                   AND le.estado_participacion = 'activo'
                   AND lt.estado = 'activo'
                   AND t.estado = 'activa'
                   AND t.es_actual = 1
+                  AND l.estado = 'activo'
                 LIMIT 1 FOR UPDATE
             ");
             $stmt->execute([':id' => $ligaEquipoId]);
@@ -787,10 +799,11 @@ final class AfiliacionesController
             $stmt = $this->db->prepare("
                 SELECT au.*, le.estado_participacion,
                        lt.liga_id, lt.estado AS estado_vinculo,
-                       t.estado AS estado_temporada, t.es_actual
+                       t.estado AS estado_temporada, t.es_actual, l.estado AS estado_liga
                 FROM tb_autorizaciones_afiliacion_equipo au
                 INNER JOIN tb_liga_equipos le ON le.id = au.liga_equipo_id
                 INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                INNER JOIN tb_ligas l ON l.id = lt.liga_id
                 INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
                 WHERE au.id = :id AND au.rol_solicitante = 'EQUIPO'
                 FOR UPDATE
@@ -810,6 +823,7 @@ final class AfiliacionesController
             $participacionVigente = $solicitud['estado_participacion'] === 'activo'
                 && $solicitud['estado_vinculo'] === 'activo'
                 && $solicitud['estado_temporada'] === 'activa'
+                && $solicitud['estado_liga'] === 'activo'
                 && (int) $solicitud['es_actual'] === 1;
             if ($decision === 'aprobar' && !$participacionVigente) {
                 $this->db->rollBack();
@@ -993,10 +1007,12 @@ final class AfiliacionesController
                 $vigencia = $this->db->prepare("
                     SELECT 1 FROM tb_liga_equipos le
                     INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                    INNER JOIN tb_ligas l ON l.id = lt.liga_id
                     INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
                     WHERE le.id = :participacion AND le.equipo_id = :equipo
                       AND le.estado_participacion = 'activo'
                       AND lt.estado = 'activo' AND t.estado = 'activa' AND t.es_actual = 1
+                      AND l.estado = 'activo'
                     LIMIT 1
                     FOR UPDATE
                 ");
@@ -1150,12 +1166,14 @@ final class AfiliacionesController
             $stmt = $this->db->prepare("
                 SELECT af.*, le.equipo_id, le.estado_participacion,
                        lt.liga_id, lt.estado AS estado_vinculo,
+                       l.estado AS estado_liga,
                        t.estado AS estado_temporada, t.es_actual,
                        tr.id AS tramite_id, tr.estado AS tramite_estado,
                        e.nombre AS equipo
                 FROM tb_afiliaciones af
                 INNER JOIN tb_liga_equipos le ON le.id = af.liga_equipo_id
                 INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                INNER JOIN tb_ligas l ON l.id = lt.liga_id
                 INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
                 INNER JOIN tb_equipos e ON e.id = le.equipo_id
                 INNER JOIN (
@@ -1185,6 +1203,7 @@ final class AfiliacionesController
             $participacionVigente = $afiliacion['estado_participacion'] === 'activo'
                 && $afiliacion['estado_vinculo'] === 'activo'
                 && $afiliacion['estado_temporada'] === 'activa'
+                && $afiliacion['estado_liga'] === 'activo'
                 && (int) $afiliacion['es_actual'] === 1;
             if ($decision === 'activar' && !$participacionVigente) {
                 $this->db->rollBack();
