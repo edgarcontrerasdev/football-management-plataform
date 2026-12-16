@@ -402,6 +402,7 @@ class Router
             'solicitar',
             'responder',
             'resolverSolicitudParticipacion',
+            'resolverSolicitudAltaEquipo',
             'toggleState',
             'disable',
             'delete',
