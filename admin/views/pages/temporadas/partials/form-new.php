@@ -1,4 +1,5 @@
 <form method="POST" action="index.php?page=temporadas&action=<?= $action; ?>">
+    <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
 
     <?php if ($isEdit): ?>
         <input type="hidden" name="id" value="<?= $temporada['id']; ?>">
