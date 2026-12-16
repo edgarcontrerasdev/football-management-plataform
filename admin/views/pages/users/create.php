@@ -68,7 +68,7 @@ $escape = static fn($value) => htmlspecialchars((string) ($value ?? ''), ENT_QUO
                             <option value="">Selecciona un equipo</option>
                         </select>
                     </div>
-                    <p class="form-text">Los datos personales y documentos se administran desde el expediente de afiliación. Esta pantalla crea únicamente la cuenta y sus permisos de acceso.</p>
+                    <div class="alert alert-info small mb-3"><strong>Importante:</strong> la cuenta se crea con el rol seleccionado, pero la asignación al organismo, liga o equipo quedará pendiente. El usuario designado deberá iniciar sesión y aceptarla para obtener acceso a ese ámbito.</div><p class="form-text">Los datos personales y documentos se administran desde el expediente de afiliación. Esta pantalla crea la cuenta y propone su asignación institucional.</p>
                     <div class="d-flex justify-content-end gap-2 pt-3 border-top">
                         <a href="index.php?page=users" class="btn btn-light">Cancelar</a>
                         <button type="submit" class="btn btn-primary">Crear usuario</button>
