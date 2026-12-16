@@ -21,6 +21,11 @@ $estados = [
         <?php foreach ($solicitudes as $solicitud): ?>
             <?php
                 [$estadoTexto, $estadoColor] = $estados[$solicitud['estado']] ?? ['Atendida', 'secondary'];
+                $puedeAprobar = $solicitud['estado'] === 'pendiente'
+                    && ($solicitud['liga_estado'] ?? '') === 'activo'
+                    && ($solicitud['liga_temporada_estado'] ?? '') === 'activo'
+                    && ($solicitud['temporada_estado'] ?? '') === 'activa'
+                    && (int) ($solicitud['es_actual'] ?? 0) === 1;
                 $escudo = !empty($solicitud['escudo'])
                     ? ASSETS . '/img/equipos/' . rawurlencode($solicitud['escudo'])
                     : ASSETS . '/img/equipos/default.png';
@@ -53,14 +58,18 @@ $estados = [
                             <div class="border-top mt-3 pt-3">
                                 <p class="mb-3">Si apruebas, el equipo quedará registrado como propiedad permanente de tu liga y activo en esta temporada. Si rechazas, el equipo conservará su registro sin asignarse a tu liga.</p>
                                 <div class="d-flex flex-wrap gap-2 align-items-start">
-                                    <form method="POST" action="index.php?page=equipos&action=resolverSolicitudAltaEquipo" class="m-0">
-                                        <input type="hidden" name="_csrf_token" value="<?= $escape(Auth::csrfToken()) ?>">
-                                        <input type="hidden" name="solicitud_id" value="<?= (int) $solicitud['id'] ?>">
-                                        <input type="hidden" name="decision" value="aprobar">
-                                        <button type="submit" class="btn btn-primary">
-                                            <i class="bi bi-check-circle me-1"></i>Aprobar alta
-                                        </button>
-                                    </form>
+                                    <?php if ($puedeAprobar): ?>
+                                        <form method="POST" action="index.php?page=equipos&action=resolverSolicitudAltaEquipo" class="m-0">
+                                            <input type="hidden" name="_csrf_token" value="<?= $escape(Auth::csrfToken()) ?>">
+                                            <input type="hidden" name="solicitud_id" value="<?= (int) $solicitud['id'] ?>">
+                                            <input type="hidden" name="decision" value="aprobar">
+                                            <button type="submit" class="btn btn-primary">
+                                                <i class="bi bi-check-circle me-1"></i>Aprobar alta
+                                            </button>
+                                        </form>
+                                    <?php else: ?>
+                                        <div class="alert alert-warning py-2 mb-0">La liga o la temporada ya no está vigente. Esta solicitud solo puede rechazarse; no se modificará el historial.</div>
+                                    <?php endif; ?>
                                     <form method="POST" action="index.php?page=equipos&action=resolverSolicitudAltaEquipo" class="d-flex flex-wrap gap-2">
                                         <input type="hidden" name="_csrf_token" value="<?= $escape(Auth::csrfToken()) ?>">
                                         <input type="hidden" name="solicitud_id" value="<?= (int) $solicitud['id'] ?>">
