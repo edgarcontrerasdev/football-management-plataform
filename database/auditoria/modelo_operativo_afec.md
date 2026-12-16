@@ -94,7 +94,7 @@ Un usuario no debe obtener acceso a una entidad solo porque alguien haya escrito
 9. Las tablas existentes `tb_comunicaciones` y `tb_comunicacion_destinatarios` se reutilizan para avisos; no se crea un sistema de notificaciones paralelo.
 10. El enrutador ahora declara roles permitidos por módulo. AJAX conserva acciones específicas con comprobación de rol; los controladores deben seguir validando alcance, estado y CSRF.
 11. La matriz de permisos base se incorpora mediante `20261216_matriz_permisos_base.sql`. Los permisos no sustituyen la validación del ámbito institucional.
-12. El flujo de preafiliación inicia un trámite pendiente; la revisión documental y la activación oficial posterior todavía requieren completar su circuito funcional.
+12. EQUIPO puede iniciar directamente una solicitud de preafiliación. LIGA u ORGANISMO también pueden iniciarla, pero requieren consentimiento del equipo titular. Cuando el equipo o el responsable institucional autoriza el inicio, se crea una afiliación inactiva/en trámite; LIGA u ORGANISMO realiza una revisión final y puede activarla oficialmente o rechazarla. Cada decisión conserva historial y genera avisos. La carga y validación digital de documentos todavía no está integrada: antes de activar, el responsable debe comprobar los requisitos fuera del flujo documental automatizado.
 13. ADMIN puede proponer temporadas para un organismo o una liga independiente. La propuesta queda en `pendiente_autorizacion` y no puede vincularse ni activarse hasta que la acepte el responsable del ámbito. ORGANISMO y LIGA independiente conservan la creación directa de sus propias temporadas.
 
 ## Criterios técnicos para los ajustes
