@@ -189,6 +189,7 @@ class Torneo{
                         (liga_temporada_id, liga_competencia_id, nombre, tipo, estado, created_at)
                     SELECT :liga_temporada_id, :liga_competencia_id, :nombre, :tipo, :estado, NOW()
                     FROM tb_liga_temporadas lt
+                    INNER JOIN tb_ligas l ON l.id = lt.liga_id
                     INNER JOIN tb_temporadas temp ON temp.id = lt.temporada_id
                     WHERE lt.id = :liga_temporada_filter
                       AND lt.estado = 'activo'
