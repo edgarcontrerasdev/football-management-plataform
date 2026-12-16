@@ -380,10 +380,7 @@ class Equipo{
      */
     public function crearEntidad(array $data): int
     {
-        $ligaId = (int) ($data['liga_id'] ?? 0);
-        if ($ligaId <= 0) {
-            throw new InvalidArgumentException('Cada equipo debe tener una liga propietaria.');
-        }
+        $ligaId = !empty($data['liga_id']) ? (int) $data['liga_id'] : null;
 
         $sql = "
             INSERT INTO tb_equipos (nombre, liga_id, siglas, escudo, observaciones)
