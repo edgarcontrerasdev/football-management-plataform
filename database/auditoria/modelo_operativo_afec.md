@@ -29,11 +29,11 @@ Un usuario no debe obtener acceso a una entidad solo porque alguien haya escrito
 - El registro y la asignación del responsable deben quedar trazables.
 - El responsable designado recibe una notificación y acepta o rechaza su asignación.
 - Mientras la asignación no esté aceptada, no debe habilitar administración efectiva del organismo.
-- Si la persona aún no tiene cuenta, se debe crear una invitación/alta de cuenta vinculada al correo confirmado; no se deben inventar credenciales ni activar un usuario sin que el titular complete la aceptación.
+- Si la persona aún no tiene cuenta, ADMIN u ORGANISMO crea la cuenta y propone su asignación. El usuario inicia sesión con sus credenciales y acepta o rechaza el ámbito desde `Mis asignaciones`; la cuenta puede existir, pero el ámbito no concede acceso hasta ser aceptado.
 
 ### Ligas
 - ORGANISMO puede crear una liga dentro de su ámbito y queda como organismo gestor.
-- ADMIN puede crear una liga independiente o iniciar su asignación a un organismo.
+- ADMIN puede crear ligas independientes y asignarles un responsable. Las ligas vinculadas a un organismo se crean desde el ámbito de ese ORGANISMO.
 - Si el alta o asignación necesita un responsable de liga, se crea una asignación pendiente y el responsable debe aceptarla.
 - Las relaciones organismo-liga existentes y su historial se conservan.
 
@@ -65,7 +65,7 @@ Un usuario no debe obtener acceso a una entidad solo porque alguien haya escrito
 - Una asignación propuesta queda pendiente hasta la aceptación del usuario designado. El usuario puede tener una cuenta activa y una asignación pendiente; no recibe acceso al ámbito pendiente hasta aceptar.
 - Rechazar o revocar una asignación no elimina la cuenta ni borra el historial.
 - La asignación aceptada se activa con fecha, actor y evidencia de aceptación.
-- La cuenta no debe quedar bloqueada por el rechazo de una asignación si conserva otra asignación válida.
+- En esta primera implementación cada cuenta conserva un solo rol y una asignación activa. Si el usuario rechaza la propuesta, la cuenta sigue existiendo, pero no obtiene acceso al ámbito rechazado; la administración puede proponer una nueva asignación. La gestión de varias asignaciones simultáneas queda para una fase posterior.
 
 ## Matriz resumida de autorización
 
@@ -79,11 +79,11 @@ Un usuario no debe obtener acceso a una entidad solo porque alguien haya escrito
 | Resolver solicitud de incorporación | Consulta/administración excepcional trazable | No, salvo que también sea la liga resolutora | Sí, liga propietaria | No |
 | Consultar equipos y plantillas | Global | Ligas gestionadas | Su liga | Su equipo |
 | Solicitar preafiliación | Solo en representación autorizada | Solo con autorización del equipo | Solo con autorización del equipo | Sí |
-| Crear y asignar usuarios | Global | Dentro de su ámbito | Según política delegada | No |
+| Crear y asignar usuarios | Global | Dentro de su ámbito | No en esta fase | No |
 
 ## Hallazgos y estado de implementación en la rama feature
 
-1. `tb_usuarios` conserva un solo `rol_id`; `tb_usuario_alcances` permite varios alcances. El rol de acceso sigue siendo único por cuenta en esta fase para no romper sesiones y controladores existentes.
+1. `tb_usuarios` conserva un solo `rol_id`; aunque `tb_usuario_alcances` admite varias filas, la interfaz y el flujo actual reemplazan la asignación anterior y mantienen un solo alcance activo por cuenta. El rol de acceso sigue siendo único para no romper sesiones y controladores existentes.
 2. `Auth` guarda un solo rol en sesión y `AuthorizationService` resuelve permisos usando ese rol y los alcances activos.
 3. Las altas y cambios de alcance desde `UsersController` ahora crean propuestas pendientes, registran al usuario que las propone y generan comunicaciones dirigidas al usuario designado. La persona debe aceptar o rechazar desde `Mis asignaciones`. Un alcance pendiente no concede acceso; si una cuenta no tiene ningún alcance activo, el enrutador la limita a esa bandeja.
 4. La creación del organismo continúa siendo una operación ADMIN. Su responsable se asigna desde el acceso directo `Asignar responsable` en el detalle del organismo, usando el flujo de aceptación de usuarios. El organismo no obtiene administrador efectivo hasta que la asignación sea aceptada.
