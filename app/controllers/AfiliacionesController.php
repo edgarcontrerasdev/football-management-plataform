@@ -181,6 +181,7 @@ final class AfiliacionesController
 
         $conditions = [];
         $params = [];
+        $destinos = [];
         $rolesDestino = array_values(array_unique($rolesDestino));
         foreach ($rolesDestino as $i => $rol) {
             if ($rol === 'LIGA') {
@@ -196,6 +197,7 @@ final class AfiliacionesController
                 continue;
             }
 
+            $destinos[$rol] = ['tipo' => $tipoEntidad, 'id' => $entidadId];
             $conditions[] = "(ua.tipo_entidad = :tipo_entidad_{$i}
                 AND ua.entidad_id = :entidad_id_{$i}
                 AND r.clave = :rol_clave_{$i})";
@@ -204,10 +206,10 @@ final class AfiliacionesController
             $params[":rol_clave_{$i}"] = $rol;
         }
 
-        $destinatariosIds = [];
+        $usuariosPorRol = [];
         if ($conditions) {
             $stmt = $this->db->prepare("
-                SELECT DISTINCT ua.usuario_id
+                SELECT DISTINCT ua.usuario_id, r.clave AS rol_clave
                 FROM tb_usuario_alcances ua
                 INNER JOIN tb_usuarios u ON u.id = ua.usuario_id AND u.estado = 'activo'
                 INNER JOIN tb_roles r ON r.id = u.rol_id AND r.estado = 'activo'
@@ -217,43 +219,38 @@ final class AfiliacionesController
                   AND (" . implode(' OR ', $conditions) . ")
             ");
             $stmt->execute($params);
-            $destinatariosIds = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
-        }
+            $destinatarios = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        $insertarUsuario = $this->db->prepare("
-            INSERT INTO tb_comunicacion_destinatarios
-                (comunicacion_id, tipo_destinatario, usuario_id, fecha_envio, estado)
-            VALUES (:comunicacion_id, 'usuario', :usuario_id, NOW(), 'pendiente')
-        ");
-        foreach ($destinatariosIds as $destinatarioId) {
-            $insertarUsuario->execute([
-                ':comunicacion_id' => $comunicacionId,
-                ':usuario_id' => $destinatarioId
-            ]);
-        }
-
-        if (!$destinatariosIds) {
-            $entidades = [];
-            if (in_array('LIGA', $rolesDestino, true)) {
-                $entidades[] = $ligaId;
-            }
-            if (in_array('ORGANISMO', $rolesDestino, true) && $organismoId !== null) {
-                $entidades[] = $organismoId;
-            }
-            if (in_array('EQUIPO', $rolesDestino, true)) {
-                $entidades[] = $equipoId;
-            }
-            $insertarEntidad = $this->db->prepare("
+            $insertarUsuario = $this->db->prepare("
                 INSERT INTO tb_comunicacion_destinatarios
-                    (comunicacion_id, tipo_destinatario, entidad_id, fecha_envio, estado)
-                VALUES (:comunicacion_id, 'entidad', :entidad_id, NOW(), 'pendiente')
+                    (comunicacion_id, tipo_destinatario, usuario_id, fecha_envio, estado)
+                VALUES (:comunicacion_id, 'usuario', :usuario_id, NOW(), 'pendiente')
             ");
-            foreach (array_unique($entidades) as $entidadId) {
-                $insertarEntidad->execute([
+            foreach ($destinatarios as $destinatario) {
+                $rolDestino = (string) $destinatario['rol_clave'];
+                $usuariosPorRol[$rolDestino] = true;
+                $insertarUsuario->execute([
                     ':comunicacion_id' => $comunicacionId,
-                    ':entidad_id' => $entidadId
+                    ':usuario_id' => (int) $destinatario['usuario_id']
                 ]);
             }
+        }
+
+        // Si un ámbito no tiene cuentas activas asignadas, conserva el aviso
+        // dirigido a la entidad aunque otro ámbito sí tenga usuarios.
+        $insertarEntidad = $this->db->prepare("
+            INSERT INTO tb_comunicacion_destinatarios
+                (comunicacion_id, tipo_destinatario, entidad_id, fecha_envio, estado)
+            VALUES (:comunicacion_id, 'entidad', :entidad_id, NOW(), 'pendiente')
+        ");
+        foreach ($destinos as $rol => $destino) {
+            if (isset($usuariosPorRol[$rol])) {
+                continue;
+            }
+            $insertarEntidad->execute([
+                ':comunicacion_id' => $comunicacionId,
+                ':entidad_id' => (int) $destino['id']
+            ]);
         }
     }
 
