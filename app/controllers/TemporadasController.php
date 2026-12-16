@@ -303,101 +303,135 @@ class TemporadasController{
     }
 
     //FUNCION QUE PROCESA DATOS PARA CREAR UNA NUEVA TEMPORADA
-    public function store() {
-        // verificamos autenticacion de usuario
-       if(!Auth::check()){
+    public function store()
+    {
+        if (!Auth::check()) {
             redirectRoute('temporadas');
-       }
+        }
 
-        // Bloqueo servidor-side: ADMIN global no puede asignar temporadas a organismos o ligas.
-        if ((Auth::user()['rol_clave'] ?? '') === 'ADMIN') {
+        $rol = Auth::role();
+        if (!in_array($rol, ['ADMIN', 'ORGANISMO', 'LIGA'], true)) {
             http_response_code(403);
-            flashError('No tienes permisos para crear temporadas. Cada organismo o liga independiente administra las propias.');
-            redirectRoute('temporadas');
-            exit;
+            view('403.php');
+            return;
         }
 
         $errors = [];
-
-        $temporada     = trim($_POST['temporada'] ?? '');
-        $fecha_inicio  = $_POST['fecha_inicio'] ?? '';
-        $fecha_fin     = $_POST['fecha_fin'] ?? '';
-        $observaciones   = $_POST['observaciones'] ?? null;
+        $temporada = trim((string) ($_POST['temporada'] ?? ''));
+        $fechaInicio = (string) ($_POST['fecha_inicio'] ?? '');
+        $fechaFin = (string) ($_POST['fecha_fin'] ?? '');
+        $observaciones = $_POST['observaciones'] ?? null;
         $propietario = trim((string) ($_POST['propietario'] ?? ''));
         [$ambitoTipo, $propietarioValor] = array_pad(explode(':', $propietario, 2), 2, '');
         $propietarioId = (int) $propietarioValor;
 
-        // Campos obligatorios
         if ($temporada === '') {
-            $errors[] = 'El nombre de la temporada es obligatorio';
+            $errors[] = 'El nombre de la temporada es obligatorio.';
+        }
+        if ($fechaInicio === '' || $fechaFin === '') {
+            $errors[] = 'Las fechas de inicio y fin son obligatorias.';
+        }
+        if ($fechaInicio !== '' && strtotime($fechaInicio) === false) {
+            $errors[] = 'La fecha de inicio no es válida.';
+        }
+        if ($fechaFin !== '' && strtotime($fechaFin) === false) {
+            $errors[] = 'La fecha de fin no es válida.';
+        }
+        if (
+            $fechaInicio !== '' && $fechaFin !== ''
+            && strtotime($fechaInicio) !== false
+            && strtotime($fechaFin) !== false
+            && strtotime($fechaInicio) >= strtotime($fechaFin)
+        ) {
+            $errors[] = 'La fecha de inicio debe ser menor a la fecha de fin.';
         }
 
-        if ($fecha_inicio === '' || $fecha_fin === '') {
-            $errors[] = 'Las fechas de inicio y fin son obligatorias';
+        if (!in_array($ambitoTipo, ['organismo', 'liga'], true) || $propietarioId <= 0) {
+            $errors[] = 'Selecciona el organismo o liga propietaria de la temporada.';
         }
 
-        //Validar formato de fechas
-        if ($fecha_inicio && !strtotime($fecha_inicio)) {
-            $errors[] = 'La fecha de inicio no es válida';
+        if ($rol === 'ORGANISMO' && $ambitoTipo !== 'organismo') {
+            $errors[] = 'El organismo solo puede crear temporadas de su propio ámbito.';
+        }
+        if ($rol === 'LIGA' && $ambitoTipo !== 'liga') {
+            $errors[] = 'La liga solo puede crear temporadas de su propio ámbito independiente.';
         }
 
-        if ($fecha_fin && !strtotime($fecha_fin)) {
-            $errors[] = 'La fecha de fin no es válida';
-        }
-
-        //Orden lógico de fechas
-        if ($fecha_inicio && $fecha_fin) {
-            if (strtotime($fecha_inicio) >= strtotime($fecha_fin)) {
-                $errors[] = 'La fecha de inicio debe ser menor a la fecha de fin';
+        if ($propietarioId > 0 && $rol !== 'ADMIN') {
+            if ($ambitoTipo === 'organismo' && !$this->authorization->hasScope('organismo', $propietarioId)) {
+                $errors[] = 'No tienes permisos sobre el organismo seleccionado.';
+            }
+            if ($ambitoTipo === 'liga' && !$this->authorization->hasScope('liga', $propietarioId)) {
+                $errors[] = 'No tienes permisos sobre la liga seleccionada.';
             }
         }
 
-        // Validar propietario y nombre dentro del ámbito.
-        if (!in_array($ambitoTipo, ['organismo', 'liga'], true) || $propietarioId <= 0) {
-            $errors[] = 'Selecciona el organismo o liga propietaria de la temporada';
-        }
-        if ($propietarioId > 0 && $ambitoTipo === 'organismo' && !$this->authorization->hasScope('organismo', $propietarioId)) {
-            $errors[] = 'No tienes permisos sobre el organismo seleccionado';
-        }
-        if ($propietarioId > 0 && $ambitoTipo === 'liga' && !$this->authorization->hasScope('liga', $propietarioId)) {
-            $errors[] = 'No tienes permisos sobre la liga seleccionada';
+        if ($propietarioId > 0 && $rol === 'ADMIN') {
+            if ($ambitoTipo === 'organismo') {
+                $owner = $this->db->prepare("SELECT id FROM tb_organismos WHERE id = :id AND estado = 'activo'");
+                $owner->execute([':id' => $propietarioId]);
+            } else {
+                $owner = $this->db->prepare("
+                    SELECT l.id
+                    FROM tb_ligas l
+                    WHERE l.id = :id AND l.estado = 'activo'
+                      AND NOT EXISTS (
+                          SELECT 1 FROM tb_liga_organismos lo
+                          WHERE lo.liga_id = l.id AND lo.estado = 'activo' AND lo.es_gestor = 1
+                      )
+                ");
+                $owner->execute([':id' => $propietarioId]);
+            }
+            if (!$owner->fetchColumn()) {
+                $errors[] = 'El propietario seleccionado no existe, está inactivo o no corresponde al ámbito permitido.';
+            }
         }
 
-        if ($temporada !== '' && $propietarioId > 0 && $this->temporadaModel->existeNombre($temporada, null, $ambitoTipo, $propietarioId)) {
-            $errors[] = 'Ya existe una temporada con ese nombre';
+        if (
+            $temporada !== ''
+            && $propietarioId > 0
+            && $this->temporadaModel->existeNombre($temporada, null, $ambitoTipo, $propietarioId)
+        ) {
+            $errors[] = 'Ya existe una temporada con ese nombre dentro del ámbito seleccionado.';
         }
-  
-        // Si hay errores, regresar al formulario
-        if (!empty($errors)) {
+
+        if ($errors) {
             flashError($errors);
             $_SESSION['old'] = $_POST;
-            redirectRoute('temporadas',[
-                'action'    => 'create'
+            redirectRoute('temporadas', ['action' => 'create']);
+            exit;
+        }
+
+        $estadoInicial = $rol === 'ADMIN' ? 'pendiente_autorizacion' : 'borrador';
+        try {
+            $temporadaId = $this->temporadaModel->crear([
+                'temporada' => $temporada,
+                'fecha_inicio' => $fechaInicio,
+                'fecha_fin' => $fechaFin,
+                'estado' => $estadoInicial,
+                'usuario_solicitante_id' => $rol === 'ADMIN' ? (int) Auth::id() : null,
+                'observaciones' => $observaciones,
+                'ambito_tipo' => $ambitoTipo,
+                'organismo_id' => $ambitoTipo === 'organismo' ? $propietarioId : null,
+                'liga_propietaria_id' => $ambitoTipo === 'liga' ? $propietarioId : null
             ]);
+
+            if ($temporadaId <= 0) {
+                throw new RuntimeException('No se pudo registrar la temporada.');
+            }
+
+            flashSuccess($rol === 'ADMIN'
+                ? 'La temporada se registró como propuesta. El responsable del ámbito recibirá un aviso para aprobarla o rechazarla.'
+                : 'Temporada creada correctamente en borrador.');
+            redirectRoute('temporadas');
+            exit;
+        } catch (Throwable $e) {
+            error_log('Error al crear temporada: ' . $e->getMessage());
+            flashError($e instanceof RuntimeException ? $e->getMessage() : 'No fue posible crear la temporada.');
+            $_SESSION['old'] = $_POST;
+            redirectRoute('temporadas', ['action' => 'create']);
+            exit;
         }
-
-        //si no hay errores llamamos la funcion crear del modelo 
-        $result = $this->temporadaModel->crear([
-            'temporada'     => $temporada,
-            'fecha_inicio'  => $fecha_inicio,
-            'fecha_fin'     => $fecha_fin,
-            'estado'        => 'borrador',
-            'observaciones'   => $observaciones,
-            'ambito_tipo' => $ambitoTipo,
-            'organismo_id' => $ambitoTipo === 'organismo' ? $propietarioId : null,
-            'liga_propietaria_id' => $ambitoTipo === 'liga' ? $propietarioId : null
-        ]);
-
-        //si ocurrio un error al intentar guardar 
-        if(!$result){
-            flashError('No se pudo crear la temporada. Intente de nuevo');  // enviamos mensaje de error
-            $_SESSION['old'] = $_POST;                     // guardamos datos de sesion
-            redirectRoute('temporadas');                   // redirigimos a temporadas -> index
-        }
-
-        //si no hubo error 
-        flashSuccess('Temporada creada con exito');      // enviamos mensaje de exito
-        redirectRoute('temporadas');                    // rederijimos a temporadas -> index
     }
 
     //FUNCION QUE MUESTRA LA VISTA DE EDICION DE UNA TEMPORADA
