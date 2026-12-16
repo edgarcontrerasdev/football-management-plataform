@@ -766,7 +766,7 @@ class Temporada
 
     public function existeNombre($nombre, $ignoredId = null, ?string $tipo = null, ?int $propietarioId = null): bool
     {
-        $sql = "SELECT COUNT(*) FROM tb_temporadas WHERE temporada = :temporada";
+        $sql = "SELECT COUNT(*) FROM tb_temporadas WHERE temporada = :temporada AND estado <> 'rechazada'";
         $params = [':temporada' => trim((string) $nombre)];
 
         if ($ignoredId !== null) {
