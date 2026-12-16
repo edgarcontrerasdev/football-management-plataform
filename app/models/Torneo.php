@@ -170,6 +170,7 @@ class Torneo{
                 WHERE lt.id = :liga_temporada_id
                   AND lt.estado = 'activo'
                   AND temp.estado = 'activa'
+                  AND temp.es_actual = 1
                 FOR UPDATE
             ");
             $vigencia->execute([':liga_temporada_id' => (int) $data['liga_temporada_id']]);
@@ -186,6 +187,7 @@ class Torneo{
                     WHERE lt.id = :liga_temporada_filter
                       AND lt.estado = 'activo'
                       AND temp.estado = 'activa'
+                  AND temp.es_actual = 1
                     LIMIT 1";
 
             $stmt = $this->pdo->prepare($sql);
@@ -305,6 +307,7 @@ class Torneo{
                       WHERE lt.id = tb_torneos.liga_temporada_id
                         AND lt.estado = 'activo'
                         AND temp.estado = 'activa'
+                  AND temp.es_actual = 1
                   )";
         return $this->ejecutarActualizacionEditable((int) $id, $sql, []);
     }
@@ -324,6 +327,7 @@ class Torneo{
                       WHERE lt.id = tb_torneos.liga_temporada_id
                         AND lt.estado = 'activo'
                         AND temp.estado = 'activa'
+                  AND temp.es_actual = 1
                   )";
         return $this->ejecutarActualizacionEditable((int) $id, $sql, [
             ':nombre' => $data['nombre'],
@@ -349,6 +353,7 @@ class Torneo{
                       WHERE lt.id = tb_torneos.liga_temporada_id
                         AND lt.estado = 'activo'
                         AND temp.estado = 'activa'
+                  AND temp.es_actual = 1
                   )";
 
         return $this->ejecutarActualizacionEditable((int) $id, $sql, $data);
@@ -370,6 +375,7 @@ class Torneo{
               WHERE lt.id = tb_torneos.liga_temporada_id
                 AND lt.estado = 'activo'
                 AND temp.estado = 'activa'
+                  AND temp.es_actual = 1
           )";
         return $this->ejecutarActualizacionEditable((int) $id, $sql, $data);
     }
@@ -389,6 +395,7 @@ class Torneo{
                       WHERE lt.id = tb_torneos.liga_temporada_id
                         AND lt.estado = 'activo'
                         AND temp.estado = 'activa'
+                  AND temp.es_actual = 1
                   )";
 
         return $this->ejecutarActualizacionEditable((int) $id, $sql, $data);
