@@ -541,7 +541,8 @@ class User
                     } else {
                         $vinculoStmt = $this->pdo->prepare("
                             SELECT id FROM tb_liga_organismos
-                            WHERE liga_id = :liga_id AND estado = 'activo'
+                            WHERE liga_id = :liga_id
+                              AND estado = 'activo' AND es_gestor = 1
                             LIMIT 1 FOR UPDATE
                         ");
                         $vinculoStmt->execute([':liga_id' => $entidadId]);
