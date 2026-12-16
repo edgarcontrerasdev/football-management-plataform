@@ -17,7 +17,7 @@ $loginCsrfToken = Auth::csrfToken();
           Swal.fire({
               icon: 'info',
               title: 'Información',
-              text: '<?php echo $_SESSION['info']; ?>',
+              text: <?= json_encode((string) $_SESSION['info'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>,
               timer: 2000,
               showConfirmButton: false
           });
@@ -28,7 +28,7 @@ $loginCsrfToken = Auth::csrfToken();
           Swal.fire({
               icon: 'info',
               title: 'Información',
-              text: '<?php echo $_GET['error']; ?>',
+              text: <?= json_encode((string) $_GET['error'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>,
               timer: 2000,
               showConfirmButton: false
           });
