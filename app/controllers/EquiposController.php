@@ -1238,6 +1238,79 @@
             }
         }
 
+        /**
+         * Bandeja de solicitudes de alta de equipos dirigidas a la liga.
+         */
+        public function solicitudesAlta(): void
+        {
+            if (Auth::role() !== 'LIGA') {
+                http_response_code(403);
+                view('403.php');
+                return;
+            }
+
+            $ligaIds = $this->authorization->getScopedEntityIds('liga') ?? [];
+            if (count($ligaIds) !== 1) {
+                http_response_code(403);
+                view('403.php');
+                return;
+            }
+
+            $solicitudes = $this->equipoModel->listarSolicitudesAltaParaLiga((int) $ligaIds[0]);
+            view('pages.equipos.solicitudes-alta.php', compact('solicitudes'));
+        }
+
+        public function resolverSolicitudAltaEquipo(): void
+        {
+            if (Auth::role() !== 'LIGA' || ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+                http_response_code(403);
+                view('403.php');
+                return;
+            }
+
+            $ligaIds = $this->authorization->getScopedEntityIds('liga') ?? [];
+            if (count($ligaIds) !== 1) {
+                http_response_code(403);
+                view('403.php');
+                return;
+            }
+
+            $solicitudId = (int) ($_POST['solicitud_id'] ?? 0);
+            $decision = trim((string) ($_POST['decision'] ?? ''));
+            $motivo = trim((string) ($_POST['motivo'] ?? ''));
+
+            try {
+                if ($solicitudId <= 0 || !in_array($decision, ['aprobar', 'rechazar'], true)) {
+                    throw new RuntimeException('La solicitud o decisión no es válida.');
+                }
+                if ($decision === 'rechazar' && $motivo === '') {
+                    throw new RuntimeException('Indica el motivo del rechazo.');
+                }
+                if (mb_strlen($motivo) > 500) {
+                    throw new RuntimeException('El motivo no puede superar 500 caracteres.');
+                }
+
+                $this->equipoModel->resolverSolicitudAlta(
+                    $solicitudId,
+                    (int) $ligaIds[0],
+                    (int) Auth::id(),
+                    $decision,
+                    $motivo !== '' ? $motivo : null
+                );
+                $_SESSION['success'] = $decision === 'aprobar'
+                    ? 'La solicitud fue aprobada. El equipo quedó registrado como propiedad de tu liga y activo en la temporada.'
+                    : 'La solicitud fue rechazada. El equipo y la decisión se conservaron en el historial.';
+            } catch (Throwable $e) {
+                error_log('Error al resolver solicitud de alta de equipo: ' . $e->getMessage());
+                $_SESSION['error'] = $e instanceof RuntimeException
+                    ? $e->getMessage()
+                    : 'No fue posible resolver la solicitud.';
+            }
+
+            header('Location: index.php?page=equipos&action=solicitudesAlta');
+            exit;
+        }
+
         public function resolverSolicitudParticipacion(): void
         {
             if (Auth::role() !== 'EQUIPO' || $_SERVER['REQUEST_METHOD'] !== 'POST') {
