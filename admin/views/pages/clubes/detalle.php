@@ -16,7 +16,7 @@ $claseEstado = $estadoClub === 'activo' ? 'success' : 'secondary';
         </div>
 
         <div class="d-flex gap-2 flex-wrap">
-        <?php if (!empty($club)): ?>
+        <?php if (!empty($club) && empty($soloLectura)): ?>
         <a href="index.php?page=clubes&action=editar&id=<?= (int) $club['id'] ?>" class="btn btn-primary"><i class="fa-solid fa-pen me-1"></i>Editar club</a>
         <?php endif; ?>
         <a href="index.php?page=clubes" class="btn btn-outline-secondary">
@@ -120,7 +120,7 @@ $claseEstado = $estadoClub === 'activo' ? 'success' : 'secondary';
                     </div>
                 <?php endif; ?>
 
-                <?php if ($estadoClub === 'activo'): ?>
+                <?php if ($estadoClub === 'activo' && empty($soloLectura)): ?>
                     <div class="border rounded-3 p-3 mb-4">
                         <h6 class="fw-bold mb-3">
                             <i class="fa-solid fa-link me-2"></i>Vincular un equipo
