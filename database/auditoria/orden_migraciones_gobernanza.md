@@ -28,6 +28,7 @@ Este documento acompaña a `preflight_gobernanza_afec.sql`. No ejecuta cambios.
 | 11 | `20261216_asignaciones_usuarios_aceptacion.sql` | Agrega trazabilidad de quién propone y quién responde una asignación. No cambia el estado de los alcances existentes; las nuevas propuestas se crean pendientes desde la aplicación. Requiere `tb_usuario_alcances` y `tb_usuarios`. |
 | 12 | `20261216_solicitudes_alta_equipos.sql` | Crea el flujo de alta de equipos iniciado por ADMIN/ORGANISMO y resuelto por la liga. Requiere `tb_equipos.liga_id` (nullable), `tb_liga_temporadas`, `tb_organismos`, `tb_usuarios` y las tablas de comunicaciones. La participación `tb_liga_equipos` se crea al aprobar. |
 | 13 | `20261216_matriz_permisos_base.sql` | Crea los permisos de consulta que consume el enrutador y los asigna a los cinco roles base. Es idempotente y no sustituye la validación de alcance por entidad. |
+| 14 | `20261216_solicitudes_alta_temporadas.sql` | Agrega trazabilidad de propuesta y respuesta a `tb_temporadas`. ADMIN crea temporadas en estado `pendiente_autorizacion`; el ORGANISMO o la LIGA independiente propietaria debe aprobarlas antes de que puedan configurarse o activarse. |
 
 ## Controles posteriores
 
