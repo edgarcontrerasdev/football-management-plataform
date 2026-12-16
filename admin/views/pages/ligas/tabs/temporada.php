@@ -67,14 +67,20 @@ $temporadasVinculadas = $temporadasVinculadas ?? [];
                         </td>
                         <?php if ($puedeResolverTemporadas): ?>
                             <td>
-                                <?php if ($estadoVinculacion === 'pendiente' && !in_array($item['estado_temporada'], ['finalizada', 'cerrada'], true)): ?>
+                                <?php if ($estadoVinculacion === 'pendiente'): ?>
+                                    <?php $puedeAprobarVinculacion = ($item['estado_liga'] ?? '') === 'activo'
+                                        && in_array($item['estado_temporada'], ['borrador', 'planeada', 'activa'], true); ?>
                                     <div class="d-flex flex-wrap gap-1">
-                                        <form method="POST" action="index.php?page=ligas&action=resolverVinculacionTemporada">
-                                            <input type="hidden" name="liga_id" value="<?= (int) $liga['id'] ?>">
-                                            <input type="hidden" name="liga_temporada_id" value="<?= (int) $item['liga_temporada_id'] ?>">
-                                            <input type="hidden" name="decision" value="aprobar">
-                                            <button type="submit" class="btn btn-sm btn-success">Aprobar</button>
-                                        </form>
+                                        <?php if ($puedeAprobarVinculacion): ?>
+                                            <form method="POST" action="index.php?page=ligas&action=resolverVinculacionTemporada">
+                                                <input type="hidden" name="liga_id" value="<?= (int) $liga['id'] ?>">
+                                                <input type="hidden" name="liga_temporada_id" value="<?= (int) $item['liga_temporada_id'] ?>">
+                                                <input type="hidden" name="decision" value="aprobar">
+                                                <button type="submit" class="btn btn-sm btn-success">Aprobar</button>
+                                            </form>
+                                        <?php else: ?>
+                                            <span class="small text-warning align-self-center">Solicitud histórica o ámbito inactivo: solo puede rechazarse.</span>
+                                        <?php endif; ?>
                                         <form method="POST" action="index.php?page=ligas&action=resolverVinculacionTemporada">
                                             <input type="hidden" name="liga_id" value="<?= (int) $liga['id'] ?>">
                                             <input type="hidden" name="liga_temporada_id" value="<?= (int) $item['liga_temporada_id'] ?>">
