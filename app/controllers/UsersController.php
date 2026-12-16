@@ -394,6 +394,23 @@ class UsersController
         $this->requireManager();
         $data = ['errors' => []];
         extract($this->catalogos());
+
+        $old = [
+            'rol_id' => 0,
+            'organismo_id' => isset($_GET['organismo_id']) ? (int) $_GET['organismo_id'] : null,
+            'liga_id' => isset($_GET['liga_id']) ? (int) $_GET['liga_id'] : null,
+            'equipo_id' => isset($_GET['equipo_id']) ? (int) $_GET['equipo_id'] : null
+        ];
+        $rolSolicitado = strtoupper(trim((string) ($_GET['rol'] ?? '')));
+        if ($rolSolicitado !== '') {
+            foreach ($roles as $rol) {
+                if (strtoupper((string) $rol['clave']) === $rolSolicitado) {
+                    $old['rol_id'] = (int) $rol['id'];
+                    break;
+                }
+            }
+        }
+
         $viewPath = ROOT_PATH . '/admin/views/pages/users/create.php';
         include ROOT_PATH . '/admin/views/layout.php';
     }
