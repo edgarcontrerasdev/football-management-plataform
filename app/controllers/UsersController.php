@@ -402,6 +402,22 @@ class UsersController
             'equipo_id' => isset($_GET['equipo_id']) ? (int) $_GET['equipo_id'] : null
         ];
         $rolSolicitado = strtoupper(trim((string) ($_GET['rol'] ?? '')));
+        if (
+            $this->isPlatformAdmin()
+            && !array_key_exists('organismo_id', $_GET)
+            && !empty($old['liga_id'])
+        ) {
+            $organismoStmt = $this->db->prepare("
+                SELECT organismo_id
+                FROM tb_liga_organismos
+                WHERE liga_id = :liga_id AND estado = 'activo' AND es_gestor = 1
+                ORDER BY id DESC LIMIT 1
+            ");
+            $organismoStmt->execute([':liga_id' => (int) $old['liga_id']]);
+            $organismoAsignado = $organismoStmt->fetchColumn();
+            $old['organismo_id'] = $organismoAsignado ? (int) $organismoAsignado : 0;
+        }
+
         if ($rolSolicitado !== '') {
             foreach ($roles as $rol) {
                 if (strtoupper((string) $rol['clave']) === $rolSolicitado) {
