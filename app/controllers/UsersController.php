@@ -451,7 +451,7 @@ class UsersController
                 'usuario_asignador_id' => (int) Auth::id()
             ]);
 
-            echo json_encode(['success' => true, 'mensaje' => 'Usuario creado correctamente.']);
+            echo json_encode(['success' => true, 'mensaje' => in_array($key, ['ADMIN'], true) ? 'Cuenta de administración creada correctamente.' : 'Cuenta creada. Se generó una asignación pendiente; el usuario designado deberá aceptarla para obtener acceso.']);
         } catch (Throwable $e) {
             error_log('Error al crear usuario: ' . $e->getMessage());
             echo json_encode(['success' => false, 'mensaje' => $e instanceof RuntimeException ? $e->getMessage() : 'No fue posible crear el usuario.']);
@@ -549,7 +549,9 @@ class UsersController
                         unlink($oldPath);
                     }
                 }
-                $_SESSION['success'] = 'El usuario se actualizó correctamente.';
+                $_SESSION['success'] = $key === 'ADMIN'
+                    ? 'El usuario se actualizó correctamente.'
+                    : 'Los datos se actualizaron y la nueva asignación quedó pendiente de aceptación.';
                 header('Location: index.php?page=users');
                 exit;
             }
