@@ -41,25 +41,21 @@
                     if (!$organismoIds) {
                         return [];
                     }
-
-                    $placeholders = [];
+                    $marks = [];
                     $params = [];
-                    foreach (array_values($organismoIds) as $i => $organismoId) {
-                        $key = ':organismo_' . $i;
-                        $placeholders[] = $key;
-                        $params[$key] = (int) $organismoId;
+                    foreach (array_values($organismoIds) as $i => $id) {
+                        $key = ':org_' . $i;
+                        $marks[] = $key;
+                        $params[$key] = (int) $id;
                     }
-
-                    $sqlLigas = "
+                    $stmt = $this->db->prepare("
                         SELECT DISTINCT liga_id
                         FROM tb_liga_organismos
-                        WHERE organismo_id IN (" . implode(',', $placeholders) . ")
-                          AND estado = 'activo'
-                          AND es_gestor = 1
-                    ";
-                    $stmtLigas = $this->db->prepare($sqlLigas);
-                    $stmtLigas->execute($params);
-                    $ligaIds = array_map('intval', $stmtLigas->fetchAll(PDO::FETCH_COLUMN));
+                        WHERE organismo_id IN (" . implode(',', $marks) . ")
+                          AND estado = 'activo' AND es_gestor = 1
+                    ");
+                    $stmt->execute($params);
+                    $ligaIds = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
                 } else {
                     $ligaIds = $this->authorization->getScopedEntityIds('liga') ?? [];
                 }
@@ -68,18 +64,38 @@
                     return [];
                 }
 
-                $placeholders = [];
+                $ownerMarks = $participationMarks = $requestMarks = [];
                 $params = [];
-                foreach (array_values($ligaIds) as $i => $ligaId) {
-                    $key = ':liga_' . $i;
-                    $placeholders[] = $key;
-                    $params[$key] = (int) $ligaId;
+                foreach (array_values($ligaIds) as $i => $id) {
+                    $ownerKey = ':owner_liga_' . $i;
+                    $participationKey = ':participation_liga_' . $i;
+                    $requestKey = ':request_liga_' . $i;
+                    $ownerMarks[] = $ownerKey;
+                    $participationMarks[] = $participationKey;
+                    $requestMarks[] = $requestKey;
+                    $params[$ownerKey] = (int) $id;
+                    $params[$participationKey] = (int) $id;
+                    $params[$requestKey] = (int) $id;
                 }
 
                 $sql = "
-                    SELECT e.id
+                    SELECT DISTINCT e.id
                     FROM tb_equipos e
-                    WHERE e.liga_id IN (" . implode(',', $placeholders) . ")
+                    WHERE e.liga_id IN (" . implode(',', $ownerMarks) . ")
+                       OR EXISTS (
+                            SELECT 1
+                            FROM tb_liga_equipos le
+                            INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                            WHERE le.equipo_id = e.id
+                              AND lt.liga_id IN (" . implode(',', $participationMarks) . ")
+                       )
+                       OR EXISTS (
+                            SELECT 1
+                            FROM tb_solicitudes_alta_equipos sa
+                            INNER JOIN tb_liga_temporadas slt ON slt.id = sa.liga_temporada_id
+                            WHERE sa.equipo_id = e.id
+                              AND slt.liga_id IN (" . implode(',', $requestMarks) . ")
+                       )
                     ORDER BY e.id
                 ";
                 $stmt = $this->db->prepare($sql);
@@ -87,7 +103,6 @@
                 return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
             }
 
-            // SUPERVISOR también requiere un alcance explícito.
             return $this->authorization->getScopedEntityIds('equipo') ?? [];
         }
 
@@ -117,13 +132,25 @@
          */
         private function exigirAdministracionEquipo(int $equipoId, bool $json = false): void
         {
-            if (Auth::role() !== 'LIGA') {
+            $ligas = Auth::role() === 'LIGA'
+                ? ($this->authorization->getScopedEntityIds('liga') ?? [])
+                : [];
+
+            $stmt = $this->db->prepare("SELECT liga_id FROM tb_equipos WHERE id = :id");
+            $stmt->execute([':id' => $equipoId]);
+            $ligaPropietaria = $stmt->fetchColumn();
+
+            if (
+                Auth::role() !== 'LIGA'
+                || !$ligaPropietaria
+                || !in_array((int) $ligaPropietaria, $ligas, true)
+            ) {
                 http_response_code(403);
                 if ($json) {
                     header('Content-Type: application/json; charset=utf-8');
                     echo json_encode([
                         'success' => false,
-                        'message' => 'Solo la liga propietaria puede modificar este equipo.'
+                        'message' => 'Solo la liga propietaria puede modificar los datos permanentes de este equipo.'
                     ]);
                 } else {
                     view('403.php');
