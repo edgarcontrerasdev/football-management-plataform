@@ -874,6 +874,8 @@ class Equipo{
         try {
             $consulta = $this->pdo->prepare("
                 SELECT le.estado_participacion, lt.liga_id, lt.temporada_id,
+                       lt.estado AS estado_vinculo, l.estado AS estado_liga,
+                       t.estado AS estado_temporada, t.es_actual,
                        e.nombre AS equipo, l.nombre AS liga, t.temporada
                 FROM tb_liga_equipos le
                 INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
@@ -883,10 +885,6 @@ class Equipo{
                 WHERE le.id = :liga_equipo_id
                   AND le.equipo_id = :equipo_id
                   AND le.estado_participacion = 'pendiente'
-                  AND lt.estado = 'activo'
-                  AND l.estado = 'activo'
-                  AND t.estado = 'activa'
-                  AND t.es_actual = 1
                 FOR UPDATE
             ");
             $consulta->execute([
@@ -896,6 +894,18 @@ class Equipo{
             $registro = $consulta->fetch(PDO::FETCH_ASSOC);
 
             if (!$registro) {
+                $this->pdo->rollBack();
+                return false;
+            }
+            if (
+                $decision === 'aprobar'
+                && (
+                    $registro['estado_vinculo'] !== 'activo'
+                    || $registro['estado_liga'] !== 'activo'
+                    || $registro['estado_temporada'] !== 'activa'
+                    || (int) $registro['es_actual'] !== 1
+                )
+            ) {
                 $this->pdo->rollBack();
                 return false;
             }
