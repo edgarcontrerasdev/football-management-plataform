@@ -568,13 +568,20 @@
             $puedeEditar = Auth::role() === 'LIGA'
                 && !empty($equipo['liga_id'])
                 && in_array((int) $equipo['liga_id'], $ligasUsuario, true);
+            $puedeAsignarUsuario = in_array(Auth::role(), ['ADMIN', 'ORGANISMO'], true)
+                && !empty($equipo['liga_id']);
+            if ($puedeAsignarUsuario && Auth::role() === 'ORGANISMO') {
+                $ligasGestionadas = array_map('intval', array_keys($this->ligasDisponiblesParaFiltro()));
+                $puedeAsignarUsuario = in_array((int) $equipo['liga_id'], $ligasGestionadas, true);
+            }
 
             view('pages.equipos.detalle.php', [
                 'equipo' => $equipo,
                 'clubes' => $clubes,
                 'participaciones' => $participaciones,
                 'plantilla' => $plantilla,
-                'puedeEditar' => $puedeEditar
+                'puedeEditar' => $puedeEditar,
+                'puedeAsignarUsuario' => $puedeAsignarUsuario
             ]);
            
         }
