@@ -224,8 +224,8 @@ final class AfiliacionesController
     public function buscar(): void
     {
         header('Cache-Control: no-store');
-        if (!in_array(Auth::role(), ['LIGA', 'ORGANISMO'], true) || !$this->ligasVisibles()) {
-            $this->json(['success' => false, 'message' => 'No tienes un ámbito de liga autorizado para consultar el padrón de afiliados.'], 403);
+        if (!in_array(Auth::role(), ['LIGA', 'ORGANISMO', 'EQUIPO'], true) || !$this->ligasVisibles()) {
+            $this->json(['success' => false, 'message' => 'No tienes un ámbito de equipo o liga autorizado para consultar el padrón de afiliados.'], 403);
             return;
         }
         if (!$this->limitarBusquedas()) return;
@@ -559,8 +559,8 @@ final class AfiliacionesController
     public function crear(): void
     {
         if (!$this->exigirMetodoPost()) return;
-        if (!in_array(Auth::role(), ['LIGA', 'ORGANISMO'], true) || !$this->ligasVisibles()) {
-            $this->json(['success' => false, 'message' => 'No tienes un ámbito de liga autorizado para registrar personas en el padrón.'], 403);
+        if (!in_array(Auth::role(), ['LIGA', 'ORGANISMO', 'EQUIPO'], true) || !$this->ligasVisibles()) {
+            $this->json(['success' => false, 'message' => 'No tienes un ámbito de equipo o liga autorizado para registrar personas en el padrón.'], 403);
             return;
         }
 
