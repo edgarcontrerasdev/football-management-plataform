@@ -46,7 +46,17 @@ return [
             'label'     => 'Finalizada',
             'color'     => 'warning',
             'icon'      => 'close'
-        ]   
+        ],
+        'pendiente_autorizacion' => [
+            'label' => 'Pendiente de aprobación',
+            'color' => 'warning',
+            'icon' => 'clock'
+        ],
+        'rechazada' => [
+            'label' => 'Rechazada',
+            'color' => 'danger',
+            'icon' => 'x'
+        ]
     ],
 
     'pagos' => [
