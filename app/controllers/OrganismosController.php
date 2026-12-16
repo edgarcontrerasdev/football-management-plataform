@@ -201,6 +201,11 @@ class OrganismosController
 
     public function editar($id): void
     {
+        if (Auth::role() === 'SUPERVISOR') {
+            http_response_code(403);
+            view('403.php');
+            return;
+        }
         $this->verificarAcceso((int) $id);
         $organismo = $this->organismoModel->obtenerPorId((int) $id);
         if (!$organismo) {
@@ -217,6 +222,11 @@ class OrganismosController
 
     public function actualizar($id): void
     {
+        if (Auth::role() === 'SUPERVISOR') {
+            http_response_code(403);
+            view('403.php');
+            return;
+        }
         $id = (int) $id;
         $this->verificarAcceso($id);
         $organismo = $this->organismoModel->obtenerPorId($id);
