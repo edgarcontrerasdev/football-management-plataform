@@ -25,11 +25,18 @@ SELECT id, nombre, estado
 FROM tb_organismos
 WHERE id = 1;
 
--- A2. La migracion inicial fue escrita para una sola temporada preexistente.
--- Si devuelve un total distinto de 1, detenerse y revisar la asignación masiva que establece
--- organismo_id=1 a TODAS las temporadas.
+-- A2. La migracion inicial fue escrita para una sola temporada preexistente
+-- y asume expresamente que su ID es 1. Detenerse si no se cumplen AMBAS
+-- condiciones: una sola fila y presencia de id=1. La migracion asigna
+-- organismo_id=1 a todas las temporadas existentes.
 SELECT COUNT(*) AS total_temporadas,
-       GROUP_CONCAT(id ORDER BY id) AS temporada_ids
+       SUM(CASE WHEN id = 1 THEN 1 ELSE 0 END) AS existe_temporada_id_1,
+       GROUP_CONCAT(id ORDER BY id) AS temporada_ids,
+       CASE
+           WHEN COUNT(*) = 1 AND SUM(CASE WHEN id = 1 THEN 1 ELSE 0 END) = 1
+           THEN 'OK'
+           ELSE 'DETENER Y REVISAR'
+       END AS resultado_preflight
 FROM tb_temporadas;
 
 -- A3. Mostrar temporadas existentes y sus relaciones actuales con ligas.
