@@ -1044,6 +1044,7 @@ class Liga
                 INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
                 INNER JOIN tb_equipos e ON e.id = le.equipo_id
                 INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+                INNER JOIN tb_ligas l ON l.id = lt.liga_id AND l.estado = 'activo'
                 WHERE le.id = :id AND lt.liga_id = :liga_id
                   AND e.liga_id = :liga_propietaria
                   AND le.estado_participacion = 'pendiente'
@@ -1138,6 +1139,7 @@ class Liga
                 INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
                 INNER JOIN tb_equipos e ON e.id = le.equipo_id
                 INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+                INNER JOIN tb_ligas l ON l.id = lt.liga_id AND l.estado = 'activo'
                 WHERE le.id = :liga_equipo_id
                   AND lt.liga_id = :liga_id
                   AND e.liga_id = :liga_propietaria
@@ -1248,6 +1250,7 @@ class Liga
                 SELECT lt.temporada_id, t.temporada, t.estado AS estado_temporada
                 FROM tb_liga_temporadas lt
                 INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+                INNER JOIN tb_ligas l ON l.id = lt.liga_id AND l.estado = 'activo'
                 WHERE lt.id = :id
                   AND lt.liga_id = :liga_id
                   AND lt.estado = 'pendiente'
@@ -1311,9 +1314,13 @@ class Liga
     {
         $this->pdo->beginTransaction();
         try {
-            $liga = $this->pdo->prepare("SELECT nombre FROM tb_ligas WHERE id = :id FOR UPDATE");
+            $liga = $this->pdo->prepare("SELECT nombre, estado FROM tb_ligas WHERE id = :id FOR UPDATE");
             $liga->execute([':id' => $ligaId]);
-            $ligaNombre = $liga->fetchColumn();
+            $ligaRegistro = $liga->fetch(PDO::FETCH_ASSOC);
+            $ligaNombre = $ligaRegistro['nombre'] ?? null;
+            if (!$ligaRegistro || $ligaRegistro['estado'] !== 'activo') {
+                throw new InvalidArgumentException('La liga debe estar activa para solicitar una vinculación de temporada.');
+            }
             $temporada = $this->pdo->prepare("
                 SELECT temporada, estado
                 FROM tb_temporadas
