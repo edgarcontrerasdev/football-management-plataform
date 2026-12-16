@@ -156,6 +156,20 @@ INNER JOIN tb_usuarios u ON u.id = ua.usuario_id
 WHERE ua.estado IN ('pendiente', 'rechazado', 'revocado')
 ORDER BY ua.created_at DESC, ua.id DESC;
 
+-- B10. Solicitudes de alta de equipos pendientes y resueltas.
+-- Requiere 20261216_solicitudes_alta_equipos.sql.
+SELECT s.id, s.equipo_id, e.nombre AS equipo,
+       lt.liga_id, l.nombre AS liga,
+       s.organismo_id, o.nombre AS organismo,
+       s.estado, s.usuario_solicitante_id, s.usuario_respuesta_id,
+       s.created_at, s.fecha_respuesta, s.motivo_respuesta
+FROM tb_solicitudes_alta_equipos s
+INNER JOIN tb_equipos e ON e.id = s.equipo_id
+INNER JOIN tb_liga_temporadas lt ON lt.id = s.liga_temporada_id
+INNER JOIN tb_ligas l ON l.id = lt.liga_id
+LEFT JOIN tb_organismos o ON o.id = s.organismo_id
+ORDER BY s.created_at DESC, s.id DESC;
+
 -- ============================================================================
 -- FIN. Cualquier resultado debe documentarse y resolverse antes de crear
 -- restricciones unicas adicionales o habilitar cambios sobre datos historicos.
