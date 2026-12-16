@@ -448,9 +448,13 @@ class Temporada
         $columna = $tipo === 'organismo' ? 'organismo_id' : 'liga_propietaria_id';
         $stmt = $this->pdo->prepare("
             SELECT t.id, t.temporada, t.fecha_inicio, t.fecha_fin, t.observaciones,
-                   t.created_at, t.usuario_solicitante_id, u.usuario AS solicitante
+                   t.ambito_tipo, t.created_at, t.usuario_solicitante_id,
+                   u.usuario AS solicitante,
+                   COALESCE(o.nombre, l.nombre) AS propietario_nombre
             FROM tb_temporadas t
             LEFT JOIN tb_usuarios u ON u.id = t.usuario_solicitante_id
+            LEFT JOIN tb_organismos o ON t.ambito_tipo = 'organismo' AND o.id = t.organismo_id
+            LEFT JOIN tb_ligas l ON t.ambito_tipo = 'liga' AND l.id = t.liga_propietaria_id
             WHERE t.ambito_tipo = :tipo
               AND t.{$columna} = :propietario_id
               AND t.estado = 'pendiente_autorizacion'
