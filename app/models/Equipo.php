@@ -434,6 +434,7 @@ class Equipo{
               AND lt.estado = 'activo'
               AND t.estado = 'activa'
               AND t.es_actual = 1
+              AND l.estado = 'activo'
               AND af.estado_afiliacion = 'activa'
               AND (af.fecha_fin IS NULL OR af.fecha_fin >= CURDATE())
               AND a.estado = 'activo'
