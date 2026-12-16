@@ -122,7 +122,12 @@ class TorneosController{
             ");
             $vigencia->execute([':id' => $torneoId]);
             $estado = $vigencia->fetch(PDO::FETCH_ASSOC);
-            if (!$estado || $estado['estado_temporada'] !== 'activa' || $estado['estado_vinculacion'] !== 'activo') {
+            if (
+                !$estado
+                || $estado['estado_temporada'] !== 'activa'
+                || (int) ($estado['es_actual'] ?? 0) !== 1
+                || $estado['estado_vinculacion'] !== 'activo'
+            ) {
                 $motivoBloqueo = 'La temporada o la vinculación de la liga ya no está activa. El torneo se conserva como histórico.';
             }
         }
@@ -380,7 +385,7 @@ class TorneosController{
         }
         $idLigaTorneo = (int) $torneo['liga_id'];
         $vigenciaTorneo = $this->db->prepare("
-            SELECT t.estado AS estado_temporada, lt.estado AS estado_vinculacion
+            SELECT t.estado AS estado_temporada, t.es_actual, lt.estado AS estado_vinculacion
             FROM tb_torneos tor
             INNER JOIN tb_liga_temporadas lt ON lt.id = tor.liga_temporada_id
             INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
@@ -479,7 +484,7 @@ class TorneosController{
             $this->db->beginTransaction();
 
             $bloqueoTorneo = $this->db->prepare("
-                SELECT tor.estado, t.estado AS estado_temporada, lt.estado AS estado_vinculacion
+                SELECT tor.estado, t.estado AS estado_temporada, t.es_actual, lt.estado AS estado_vinculacion
                 FROM tb_torneos tor
                 INNER JOIN tb_liga_temporadas lt ON lt.id = tor.liga_temporada_id
                 INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
@@ -491,6 +496,7 @@ class TorneosController{
             if (!$estadoTorneo
                 || in_array(strtolower((string) $estadoTorneo['estado']), ['finalizado', 'cancelado'], true)
                 || $estadoTorneo['estado_temporada'] !== 'activa'
+                || (int) ($estadoTorneo['es_actual'] ?? 0) !== 1
                 || $estadoTorneo['estado_vinculacion'] !== 'activo') {
                 $this->db->rollBack();
                 http_response_code(409);
