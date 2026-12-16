@@ -188,5 +188,7 @@ $escudoRuta = ASSETS . '/img/equipos/' . rawurlencode($escudoNombre);
                 </div>
             </div>
         </div>
+
+        <?php include ROOT_PATH . '/admin/views/pages/equipos/tabs/plantilla.php'; ?>
     <?php endif; ?>
 </div>
