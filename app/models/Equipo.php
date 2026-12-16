@@ -631,13 +631,16 @@ class Equipo{
             SELECT s.id, s.estado, s.created_at, s.fecha_respuesta,
                    s.motivo_respuesta, s.organismo_id,
                    e.id AS equipo_id, e.nombre AS equipo, e.siglas, e.escudo,
-                   lt.temporada_id, t.temporada,
+                   lt.temporada_id, lt.estado AS liga_temporada_estado,
+                   l.estado AS liga_estado, t.temporada,
+                   t.estado AS temporada_estado, t.es_actual,
                    o.nombre AS organismo,
                    u.usuario AS usuario_solicitante,
                    ur.usuario AS usuario_respuesta
             FROM tb_solicitudes_alta_equipos s
             INNER JOIN tb_equipos e ON e.id = s.equipo_id
             INNER JOIN tb_liga_temporadas lt ON lt.id = s.liga_temporada_id
+            INNER JOIN tb_ligas l ON l.id = lt.liga_id
             INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
             LEFT JOIN tb_organismos o ON o.id = s.organismo_id
             INNER JOIN tb_usuarios u ON u.id = s.usuario_solicitante_id
