@@ -434,6 +434,104 @@ class TemporadasController{
         }
     }
 
+    /**
+     * Bandeja de temporadas propuestas por ADMIN para el ámbito del usuario.
+     */
+    public function solicitudesAlta(): void
+    {
+        $rol = Auth::role();
+        $solicitudes = [];
+
+        if ($rol === 'ORGANISMO') {
+            foreach (($this->authorization->getScopedEntityIds('organismo') ?? []) as $organismoId) {
+                $solicitudes = array_merge(
+                    $solicitudes,
+                    $this->temporadaModel->listarSolicitudesPendientes('organismo', (int) $organismoId)
+                );
+            }
+        } elseif ($rol === 'LIGA') {
+            foreach (($this->authorization->getScopedEntityIds('liga') ?? []) as $ligaId) {
+                $solicitudes = array_merge(
+                    $solicitudes,
+                    $this->temporadaModel->listarSolicitudesPendientes('liga', (int) $ligaId)
+                );
+            }
+        } else {
+            http_response_code(403);
+            view('403.php');
+            return;
+        }
+
+        view('pages.temporadas.solicitudes-alta.php', compact('solicitudes'));
+    }
+
+    public function resolverSolicitudAltaTemporada(): void
+    {
+        if (!Auth::check() || ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            http_response_code(405);
+            header('Allow: POST');
+            exit('Método no permitido.');
+        }
+
+        $rol = Auth::role();
+        if (!in_array($rol, ['ORGANISMO', 'LIGA'], true)) {
+            http_response_code(403);
+            view('403.php');
+            return;
+        }
+
+        $solicitudId = (int) ($_POST['temporada_id'] ?? 0);
+        $decision = trim((string) ($_POST['decision'] ?? ''));
+        $motivo = trim((string) ($_POST['motivo'] ?? ''));
+
+        try {
+            if ($solicitudId <= 0 || !in_array($decision, ['aprobar', 'rechazar'], true)) {
+                throw new RuntimeException('La solicitud o decisión no es válida.');
+            }
+            if ($decision === 'rechazar' && $motivo === '') {
+                throw new RuntimeException('Indica el motivo del rechazo.');
+            }
+            if (mb_strlen($motivo) > 500) {
+                throw new RuntimeException('El motivo no puede superar 500 caracteres.');
+            }
+
+            $encontrada = null;
+            $tipo = $rol === 'ORGANISMO' ? 'organismo' : 'liga';
+            $ids = $this->authorization->getScopedEntityIds($tipo) ?? [];
+            foreach ($ids as $propietarioId) {
+                foreach ($this->temporadaModel->listarSolicitudesPendientes($tipo, (int) $propietarioId) as $solicitud) {
+                    if ((int) $solicitud['id'] === $solicitudId) {
+                        $encontrada = (int) $propietarioId;
+                        break 2;
+                    }
+                }
+            }
+
+            if ($encontrada === null) {
+                throw new RuntimeException('La solicitud no existe o no pertenece a tu ámbito.');
+            }
+
+            $this->temporadaModel->resolverSolicitudAlta(
+                $solicitudId,
+                $tipo,
+                $encontrada,
+                (int) Auth::id(),
+                $decision,
+                $motivo !== '' ? $motivo : null
+            );
+
+            flashSuccess($decision === 'aprobar'
+                ? 'La temporada fue aprobada y quedó en borrador para su configuración.'
+                : 'La temporada fue rechazada. La decisión quedó registrada en el historial.');
+        } catch (Throwable $e) {
+            error_log('Error al resolver solicitud de temporada: ' . $e->getMessage());
+            flashError($e instanceof RuntimeException ? $e->getMessage() : 'No fue posible resolver la solicitud.');
+        }
+
+        redirectRoute('temporadas', ['action' => 'solicitudesAlta']);
+        exit;
+    }
+
     //FUNCION QUE MUESTRA LA VISTA DE EDICION DE UNA TEMPORADA
     public function edit()
     {
