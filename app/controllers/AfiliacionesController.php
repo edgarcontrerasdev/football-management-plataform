@@ -1132,8 +1132,8 @@ final class AfiliacionesController
                     estado_tramite = :estado_tramite,
                     fecha_inicio = CASE WHEN :activar = 1 THEN CURDATE() ELSE fecha_inicio END,
                     observaciones = CASE
-                        WHEN :motivo IS NULL THEN observaciones
-                        ELSE CONCAT(COALESCE(observaciones, ''), '\\n', :motivo)
+                        WHEN :motivo_condition IS NULL THEN observaciones
+                        ELSE CONCAT(COALESCE(observaciones, ''), '\\n', :motivo_append)
                     END
                 WHERE id = :id
                   AND estado_afiliacion = 'inactiva'
@@ -1143,7 +1143,8 @@ final class AfiliacionesController
                 ':estado_afiliacion' => $nuevoEstadoAfiliacion,
                 ':estado_tramite' => $nuevoEstadoTramite,
                 ':activar' => $activar ? 1 : 0,
-                ':motivo' => $motivo !== '' ? $motivo : null,
+                ':motivo_condition' => $motivo !== '' ? $motivo : null,
+                ':motivo_append' => $motivo !== '' ? $motivo : null,
                 ':id' => $afiliacionId
             ]);
 
