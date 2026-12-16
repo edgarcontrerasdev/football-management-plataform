@@ -23,7 +23,7 @@ $h = static fn($v) => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8')
                             <thead><tr><th>Persona</th><th>Rol</th><th>Equipo</th><th>Liga / temporada</th><th>Solicitada</th><th>Decisión</th></tr></thead>
                             <tbody>
                             <?php foreach ($pendientesRevision as $p): ?>
-                                <?php $participacionVigente = $p['estado_participacion'] === 'activo' && $p['estado_vinculo'] === 'activo' && $p['estado_temporada'] === 'activa' && (int) $p['es_actual'] === 1; ?>
+                                <?php $participacionVigente = $p['estado_participacion'] === 'activo' && $p['estado_vinculo'] === 'activo' && $p['estado_temporada'] === 'activa' && ($p['estado_liga'] ?? 'activo') === 'activo' && (int) $p['es_actual'] === 1; ?>
                                 <tr>
                                     <td class="fw-semibold"><?= $h(trim($p['nombres'].' '.$p['apellido_paterno'].' '.$p['apellido_materno'])) ?></td>
                                     <td><?= $h($p['rol_funcional']) ?></td>
@@ -72,7 +72,7 @@ $h = static fn($v) => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8')
                             <thead><tr><th>Persona</th><th>Rol</th><th>Equipo</th><th>Liga / temporada</th><th>Decisión</th></tr></thead>
                             <tbody>
                             <?php foreach ($tramitesPendientes as $t): ?>
-                                <?php $participacionVigente = $t['estado_participacion'] === 'activo' && $t['estado_vinculo'] === 'activo' && $t['estado_temporada'] === 'activa' && (int) $t['es_actual'] === 1; ?>
+                                <?php $participacionVigente = $t['estado_participacion'] === 'activo' && $t['estado_vinculo'] === 'activo' && $t['estado_temporada'] === 'activa' && ($t['estado_liga'] ?? 'activo') === 'activo' && (int) $t['es_actual'] === 1; ?>
                                 <tr>
                                     <td class="fw-semibold"><?= $h(trim($t['nombres'].' '.$t['apellido_paterno'].' '.$t['apellido_materno'])) ?></td>
                                     <td><?= $h($t['rol_funcional']) ?></td>
@@ -120,7 +120,7 @@ $h = static fn($v) => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8')
                             <thead><tr><th>Persona</th><th>Rol</th><th>Liga</th><th>Temporada</th><th>Solicitó</th><th>Decisión</th></tr></thead>
                             <tbody>
                             <?php foreach ($pendientes as $p): ?>
-                                <?php $participacionVigente = $p['estado_participacion'] === 'activo' && $p['estado_vinculo'] === 'activo' && $p['estado_temporada'] === 'activa' && (int) $p['es_actual'] === 1; ?>
+                                <?php $participacionVigente = $p['estado_participacion'] === 'activo' && $p['estado_vinculo'] === 'activo' && $p['estado_temporada'] === 'activa' && ($p['estado_liga'] ?? 'activo') === 'activo' && (int) $p['es_actual'] === 1; ?>
                                 <tr>
                                     <td class="fw-semibold"><?= $h(trim($p['nombres'].' '.$p['apellido_paterno'].' '.$p['apellido_materno'])) ?></td>
                                     <td><?= $h($p['rol_funcional']) ?></td>
