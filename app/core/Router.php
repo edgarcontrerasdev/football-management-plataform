@@ -422,6 +422,8 @@ class Router
             'changePassword',
             'solicitar',
             'responder',
+            'resolverSolicitudEquipo',
+            'resolverTramiteAfiliacion',
             'resolverSolicitudParticipacion',
             'resolverSolicitudAltaEquipo',
             'resolverSolicitudAltaTemporada',
