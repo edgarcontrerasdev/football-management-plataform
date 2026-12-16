@@ -218,6 +218,15 @@ LEFT JOIN tb_usuarios ur ON ur.id = t.usuario_respuesta_id
 WHERE t.estado IN ('pendiente_autorizacion', 'rechazada')
 ORDER BY t.created_at DESC, t.id DESC;
 
+-- B13. No debe haber nombres duplicados entre temporadas no rechazadas
+-- dentro del mismo ámbito. Requiere la migración de nombre reutilizable.
+SELECT ambito_tipo, propietario_id, temporada, COUNT(*) AS registros
+FROM tb_temporadas
+WHERE estado <> 'rechazada'
+GROUP BY ambito_tipo, propietario_id, temporada
+HAVING COUNT(*) > 1
+ORDER BY ambito_tipo, propietario_id, temporada;
+
 -- ============================================================================
 -- FIN. Cualquier resultado debe documentarse y resolverse antes de crear
 -- restricciones unicas adicionales o habilitar cambios sobre datos historicos.
