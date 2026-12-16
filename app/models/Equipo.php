@@ -411,6 +411,39 @@ class Equipo{
     }
 
     /**
+     * Plantilla oficial vigente: solo afiliaciones activas de participaciones
+     * vinculadas a una temporada y liga actualmente activas.
+     */
+    public function listarPlantillaOficial(int $equipoId): array
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT af.id AS afiliacion_id, af.afiliado_id,
+                   TRIM(CONCAT_WS(' ', a.nombres, a.apellido_paterno, a.apellido_materno)) AS nombre_completo,
+                   rf.nombre AS rol_funcional, af.numero_afiliacion,
+                   af.fecha_inicio, af.fecha_fin, af.estado_tramite,
+                   l.nombre AS liga, t.temporada
+            FROM tb_afiliaciones af
+            INNER JOIN tb_afiliados a ON a.id = af.afiliado_id
+            INNER JOIN tb_roles_funcionales rf ON rf.id = af.rol_id
+            INNER JOIN tb_liga_equipos le ON le.id = af.liga_equipo_id
+            INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+            INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+            INNER JOIN tb_ligas l ON l.id = lt.liga_id
+            WHERE le.equipo_id = :equipo_id
+              AND le.estado_participacion = 'activo'
+              AND lt.estado = 'activo'
+              AND t.estado = 'activa'
+              AND t.es_actual = 1
+              AND af.estado_afiliacion = 'activa'
+              AND (af.fecha_fin IS NULL OR af.fecha_fin >= CURDATE())
+              AND a.estado = 'activo'
+            ORDER BY rf.nombre, a.apellido_paterno, a.apellido_materno, a.nombres
+        ");
+        $stmt->execute([':equipo_id' => $equipoId]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
      * Registra la entidad base de un equipo.
      * La afiliación a clubes y la participación en ligas se gestionan
      * por separado y no forman parte de este registro.
