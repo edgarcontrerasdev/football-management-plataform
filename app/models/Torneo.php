@@ -385,6 +385,7 @@ class Torneo{
           AND EXISTS (
               SELECT 1
               FROM tb_liga_temporadas lt
+              INNER JOIN tb_ligas l ON l.id = lt.liga_id
               INNER JOIN tb_temporadas temp ON temp.id = lt.temporada_id
               WHERE lt.id = tb_torneos.liga_temporada_id
                 AND lt.estado = 'activo'
