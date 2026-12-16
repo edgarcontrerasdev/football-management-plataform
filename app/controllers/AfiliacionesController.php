@@ -248,6 +248,33 @@ final class AfiliacionesController
         }
     }
 
+    private function notificarUsuarioSolicitante(int $solicitudId, int $usuarioId): void
+    {
+        if ($usuarioId <= 0) return;
+        $stmt = $this->db->prepare("
+            INSERT INTO tb_comunicacion_destinatarios
+                (comunicacion_id, tipo_destinatario, usuario_id, fecha_envio, estado)
+            SELECT c.id, 'usuario', :usuario_insert, NOW(), 'pendiente'
+            FROM tb_comunicaciones c
+            WHERE c.origen_modulo = 'afiliaciones'
+              AND c.origen_entidad = 'autorizacion_afiliacion_equipo'
+              AND c.origen_entidad_id = :solicitud_id
+              AND c.tipo IN ('respuesta_preafiliacion', 'resultado_afiliacion')
+              AND NOT EXISTS (
+                  SELECT 1 FROM tb_comunicacion_destinatarios cd
+                  WHERE cd.comunicacion_id = c.id
+                    AND cd.usuario_id = :usuario_check
+              )
+            ORDER BY c.id DESC
+            LIMIT 1
+        ");
+        $stmt->execute([
+            ':usuario_insert' => $usuarioId,
+            ':solicitud_id' => $solicitudId,
+            ':usuario_check' => $usuarioId
+        ]);
+    }
+
     private function cerrarAvisoAutorizacionAfiliacion(int $solicitudId, string $observaciones): void
     {
         $stmt = $this->db->prepare("
