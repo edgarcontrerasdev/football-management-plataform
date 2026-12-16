@@ -69,7 +69,7 @@ class AjaxController
             $sql .= " AND lo.id IS NULL
                       AND NOT EXISTS (
                           SELECT 1 FROM tb_liga_organismos lo_any
-                          WHERE lo_any.liga_id = l.id AND lo_any.estado = 'activo'
+                          WHERE lo_any.liga_id = l.id AND lo_any.estado = 'activo' AND lo_any.es_gestor = 1
                       )";
         }
         $sql .= " ORDER BY l.nombre";
