@@ -57,7 +57,7 @@ class ClubesController
         ];
 
         $toolbox = [
-            'create' => 'index.php?page=clubes&action=crear',
+            'create' => Auth::role() === 'ADMIN' ? 'index.php?page=clubes&action=crear' : null,
             'filters' => [
                 [
                     'type' => 'select',
@@ -119,7 +119,8 @@ class ClubesController
             'club' => $club,
             'equipos' => $equipos,
             'equiposDisponibles' => $equiposDisponibles,
-            'errorAsignacion' => $errorAsignacion
+            'errorAsignacion' => $errorAsignacion,
+            'soloLectura' => Auth::role() === 'SUPERVISOR'
         ]);
     }
 
