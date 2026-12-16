@@ -195,6 +195,22 @@ WHERE rp.id IS NULL
   )
 ORDER BY r.clave, p.clave;
 
+-- B12. Propuestas de temporada pendientes y decisiones históricas.
+-- Requiere 20261216_solicitudes_alta_temporadas.sql.
+SELECT t.id, t.temporada, t.ambito_tipo,
+       t.organismo_id, o.nombre AS organismo,
+       t.liga_propietaria_id, l.nombre AS liga,
+       t.estado, t.usuario_solicitante_id, us.usuario AS solicitante,
+       t.usuario_respuesta_id, ur.usuario AS usuario_respuesta,
+       t.created_at, t.fecha_respuesta, t.motivo_respuesta
+FROM tb_temporadas t
+LEFT JOIN tb_organismos o ON o.id = t.organismo_id
+LEFT JOIN tb_ligas l ON l.id = t.liga_propietaria_id
+LEFT JOIN tb_usuarios us ON us.id = t.usuario_solicitante_id
+LEFT JOIN tb_usuarios ur ON ur.id = t.usuario_respuesta_id
+WHERE t.estado IN ('pendiente_autorizacion', 'rechazada')
+ORDER BY t.created_at DESC, t.id DESC;
+
 -- ============================================================================
 -- FIN. Cualquier resultado debe documentarse y resolverse antes de crear
 -- restricciones unicas adicionales o habilitar cambios sobre datos historicos.
