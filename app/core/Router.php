@@ -270,6 +270,19 @@ class Router
             }
         }
 
+        // Una cuenta institucional sin ningún alcance aceptado no puede
+        // entrar al panel general ni consultar datos fuera de su asignación.
+        // Se permite únicamente revisar y responder sus propias propuestas.
+        $alcancesActivos = $userModel->contarAlcancesActivos((int) Auth::id());
+        if ($this->rol !== 'ADMIN' && $alcancesActivos === 0) {
+            if ($this->page !== 'asignaciones') {
+                $this->page = 'asignaciones';
+                $this->action = 'misAsignaciones';
+            } elseif ($this->action === 'index' || $this->action === '') {
+                $this->action = 'misAsignaciones';
+            }
+        }
+
         /*
          * ---------------------------------------------------------
          * VALIDAR QUE LA RUTA EXISTA
