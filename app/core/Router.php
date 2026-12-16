@@ -55,6 +55,11 @@ class Router
             'permission' => null
         ],
 
+        'asignaciones' => [
+            'controller' => 'UsersController',
+            'permission' => null
+        ],
+
         'afiliaciones' => [
             'controller' => 'AfiliacionesController',
             'permission' => null
@@ -251,15 +256,17 @@ class Router
          */
 
         if (!$this->page) {
-
-            $this->page = $this->defaultPageByRole();
-
-            /*
-            * Cuando la página se determina automáticamente,
-            * también debemos determinar su acción correspondiente.
-            */
-            if (!isset($_GET['action']) && $this->page === 'liga') {
-                $this->action = 'miLiga';
+            // Las asignaciones pendientes tienen prioridad para que el usuario
+            // pueda aceptar o rechazar su acceso antes de entrar al ámbito.
+            $pendientes = $userModel->contarAsignacionesPendientes((int) Auth::id());
+            if ($pendientes > 0) {
+                $this->page = 'asignaciones';
+                $this->action = 'misAsignaciones';
+            } else {
+                $this->page = $this->defaultPageByRole();
+                if (!isset($_GET['action']) && $this->page === 'liga') {
+                    $this->action = 'miLiga';
+                }
             }
         }
 
@@ -407,7 +414,9 @@ class Router
             'guardarEscudo',
             'guardarGenerales',
             'guardarDireccion',
-            'guardarContacto'
+            'guardarContacto',
+            'aceptarAsignacion',
+            'rechazarAsignacion'
         ];
 
         if (
