@@ -403,6 +403,331 @@ class Equipo{
 
 
     /**
+     * Registra una solicitud de alta iniciada por ADMIN u ORGANISMO.
+     * El equipo queda sin liga propietaria hasta la aprobación de la liga.
+     */
+    public function crearSolicitudAlta(
+        int $equipoId,
+        int $ligaTemporadaId,
+        ?int $organismoId,
+        int $usuarioId
+    ): int {
+        $propia = !$this->pdo->inTransaction();
+        if ($propia) {
+            $this->pdo->beginTransaction();
+        }
+
+        try {
+            $temporadaStmt = $this->pdo->prepare("
+                SELECT lt.liga_id, lt.temporada_id, t.temporada
+                FROM tb_liga_temporadas lt
+                INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+                WHERE lt.id = :liga_temporada_id
+                  AND lt.estado = 'activo'
+                  AND t.estado = 'activa'
+                  AND t.es_actual = 1
+                FOR UPDATE
+            ");
+            $temporadaStmt->execute([':liga_temporada_id' => $ligaTemporadaId]);
+            $temporada = $temporadaStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$temporada) {
+                throw new RuntimeException('La liga no tiene una temporada actual activa para recibir equipos.');
+            }
+
+            $ligaId = (int) $temporada['liga_id'];
+            if ($organismoId !== null) {
+                $vinculo = $this->pdo->prepare("
+                    SELECT id FROM tb_liga_organismos
+                    WHERE liga_id = :liga_id
+                      AND organismo_id = :organismo_id
+                      AND estado = 'activo' AND es_gestor = 1
+                    LIMIT 1 FOR UPDATE
+                ");
+                $vinculo->execute([':liga_id' => $ligaId, ':organismo_id' => $organismoId]);
+                if (!$vinculo->fetchColumn()) {
+                    throw new RuntimeException('No tienes autorización para solicitar equipos en esta liga.');
+                }
+            }
+
+            $equipoStmt = $this->pdo->prepare("
+                SELECT liga_id FROM tb_equipos WHERE id = :id FOR UPDATE
+            ");
+            $equipoStmt->execute([':id' => $equipoId]);
+            $propietario = $equipoStmt->fetchColumn();
+            if ($propietario === false || $propietario !== null) {
+                throw new RuntimeException('El equipo no existe o ya tiene una liga propietaria.');
+            }
+
+            $insert = $this->pdo->prepare("
+                INSERT INTO tb_solicitudes_alta_equipos
+                    (equipo_id, liga_temporada_id, organismo_id, usuario_solicitante_id, estado)
+                VALUES (:equipo_id, :liga_temporada_id, :organismo_id, :usuario_id, 'pendiente')
+            ");
+            $insert->execute([
+                ':equipo_id' => $equipoId,
+                ':liga_temporada_id' => $ligaTemporadaId,
+                ':organismo_id' => $organismoId,
+                ':usuario_id' => $usuarioId
+            ]);
+            $solicitudId = (int) $this->pdo->lastInsertId();
+
+            $nombreStmt = $this->pdo->prepare("SELECT nombre FROM tb_equipos WHERE id = :id");
+            $nombreStmt->execute([':id' => $equipoId]);
+            $nombreEquipo = (string) $nombreStmt->fetchColumn();
+
+            $comunicacion = $this->pdo->prepare("
+                INSERT INTO tb_comunicaciones
+                    (organismo_id, tipo, origen_modulo, origen_entidad, origen_entidad_id,
+                     asunto, mensaje, prioridad, requiere_atencion, estado, usuario_emisor_id)
+                VALUES
+                    (:organismo_id, 'solicitud_alta_equipo', 'equipos', 'solicitud_alta_equipo',
+                     :solicitud_id, :asunto, :mensaje, 'normal', 1, 'pendiente', :usuario_id)
+            ");
+            $comunicacion->execute([
+                ':organismo_id' => $organismoId,
+                ':solicitud_id' => $solicitudId,
+                ':asunto' => 'Solicitud de alta de equipo',
+                ':mensaje' => 'Se solicita a la liga revisar y resolver el alta del equipo ' . $nombreEquipo . '.',
+                ':usuario_id' => $usuarioId
+            ]);
+            $comunicacionId = (int) $this->pdo->lastInsertId();
+
+            $destinatarios = $this->pdo->prepare("
+                INSERT INTO tb_comunicacion_destinatarios
+                    (comunicacion_id, tipo_destinatario, usuario_id, fecha_envio, estado)
+                SELECT DISTINCT :comunicacion_id, 'usuario', ua.usuario_id, NOW(), 'pendiente'
+                FROM tb_usuario_alcances ua
+                INNER JOIN tb_usuarios u ON u.id = ua.usuario_id AND u.estado = 'activo'
+                INNER JOIN tb_roles r ON r.id = u.rol_id AND r.clave = 'LIGA' AND r.estado = 'activo'
+                WHERE ua.tipo_entidad = 'liga'
+                  AND ua.entidad_id = :liga_id
+                  AND ua.estado = 'activo'
+                  AND (ua.fecha_inicio IS NULL OR ua.fecha_inicio <= CURDATE())
+                  AND (ua.fecha_fin IS NULL OR ua.fecha_fin >= CURDATE())
+            ");
+            $destinatarios->execute([
+                ':comunicacion_id' => $comunicacionId,
+                ':liga_id' => $ligaId
+            ]);
+
+            if ($destinatarios->rowCount() === 0) {
+                $entidadDestino = $this->pdo->prepare("
+                    INSERT INTO tb_comunicacion_destinatarios
+                        (comunicacion_id, tipo_destinatario, entidad_id, fecha_envio, estado)
+                    VALUES (:comunicacion_id, 'entidad', :liga_id, NOW(), 'pendiente')
+                ");
+                $entidadDestino->execute([
+                    ':comunicacion_id' => $comunicacionId,
+                    ':liga_id' => $ligaId
+                ]);
+            }
+
+            if ($propia) {
+                $this->pdo->commit();
+            }
+            return $solicitudId;
+        } catch (Throwable $e) {
+            if ($propia && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function listarSolicitudesAltaParaLiga(int $ligaId): array
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT s.id, s.estado, s.created_at, s.fecha_respuesta,
+                   s.motivo_respuesta, s.organismo_id,
+                   e.id AS equipo_id, e.nombre AS equipo, e.siglas, e.escudo,
+                   lt.temporada_id, t.temporada,
+                   o.nombre AS organismo,
+                   u.usuario AS usuario_solicitante,
+                   ur.usuario AS usuario_respuesta
+            FROM tb_solicitudes_alta_equipos s
+            INNER JOIN tb_equipos e ON e.id = s.equipo_id
+            INNER JOIN tb_liga_temporadas lt ON lt.id = s.liga_temporada_id
+            INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+            LEFT JOIN tb_organismos o ON o.id = s.organismo_id
+            INNER JOIN tb_usuarios u ON u.id = s.usuario_solicitante_id
+            LEFT JOIN tb_usuarios ur ON ur.id = s.usuario_respuesta_id
+            WHERE lt.liga_id = :liga_id
+            ORDER BY CASE s.estado WHEN 'pendiente' THEN 0 ELSE 1 END,
+                     s.created_at DESC, s.id DESC
+        ");
+        $stmt->execute([':liga_id' => $ligaId]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function resolverSolicitudAlta(
+        int $solicitudId,
+        int $ligaId,
+        int $usuarioId,
+        string $decision,
+        ?string $motivo = null
+    ): void {
+        if (!in_array($decision, ['aprobar', 'rechazar'], true)) {
+            throw new InvalidArgumentException('La decisión seleccionada no es válida.');
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $stmt = $this->pdo->prepare("
+                SELECT s.*, e.nombre AS equipo_nombre, e.liga_id AS equipo_liga_id,
+                       lt.liga_id, lt.temporada_id, lt.estado AS liga_temporada_estado,
+                       t.temporada, t.estado AS temporada_estado, t.es_actual,
+                       o.nombre AS organismo
+                FROM tb_solicitudes_alta_equipos s
+                INNER JOIN tb_equipos e ON e.id = s.equipo_id
+                INNER JOIN tb_liga_temporadas lt ON lt.id = s.liga_temporada_id
+                INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+                LEFT JOIN tb_organismos o ON o.id = s.organismo_id
+                WHERE s.id = :id
+                FOR UPDATE
+            ");
+            $stmt->execute([':id' => $solicitudId]);
+            $solicitud = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$solicitud || (int) $solicitud['liga_id'] !== $ligaId) {
+                throw new RuntimeException('La solicitud no existe o no corresponde a esta liga.');
+            }
+            if ($solicitud['estado'] !== 'pendiente') {
+                throw new RuntimeException('Esta solicitud ya fue atendida.');
+            }
+
+            if ($decision === 'aprobar') {
+                if (
+                    $solicitud['liga_temporada_estado'] !== 'activo'
+                    || $solicitud['temporada_estado'] !== 'activa'
+                    || (int) $solicitud['es_actual'] !== 1
+                ) {
+                    throw new RuntimeException('La temporada dejó de estar activa. No es posible aprobar esta solicitud.');
+                }
+                if ($solicitud['equipo_liga_id'] !== null) {
+                    throw new RuntimeException('El equipo ya tiene una liga propietaria asignada.');
+                }
+
+                $existente = $this->pdo->prepare("
+                    SELECT id FROM tb_liga_equipos
+                    WHERE liga_temporada_id = :liga_temporada_id AND equipo_id = :equipo_id
+                    LIMIT 1 FOR UPDATE
+                ");
+                $existente->execute([
+                    ':liga_temporada_id' => (int) $solicitud['liga_temporada_id'],
+                    ':equipo_id' => (int) $solicitud['equipo_id']
+                ]);
+                if ($existente->fetchColumn()) {
+                    throw new RuntimeException('Ya existe una participación histórica de este equipo en la temporada. Debe revisarse antes de aprobar.');
+                }
+
+                $propietario = $this->pdo->prepare("
+                    UPDATE tb_equipos
+                    SET liga_id = :liga_id
+                    WHERE id = :equipo_id AND liga_id IS NULL
+                ");
+                $propietario->execute([
+                    ':liga_id' => $ligaId,
+                    ':equipo_id' => (int) $solicitud['equipo_id']
+                ]);
+                if ($propietario->rowCount() !== 1) {
+                    throw new RuntimeException('No fue posible asignar la liga propietaria al equipo.');
+                }
+
+                $participacion = $this->pdo->prepare("
+                    INSERT INTO tb_liga_equipos
+                        (liga_temporada_id, equipo_id, estado_participacion,
+                         estado_documentacion, fecha_solicitud, fecha_alta,
+                         usuario_solicitante_id, usuario_respuesta_id, fecha_respuesta)
+                    VALUES
+                        (:liga_temporada_id, :equipo_id, 'activo', 'pendiente',
+                         :fecha_solicitud, NOW(), :usuario_solicitante_id, :usuario_respuesta_id, NOW())
+                ");
+                $participacion->execute([
+                    ':liga_temporada_id' => (int) $solicitud['liga_temporada_id'],
+                    ':equipo_id' => (int) $solicitud['equipo_id'],
+                    ':fecha_solicitud' => $solicitud['created_at'],
+                    ':usuario_solicitante_id' => (int) $solicitud['usuario_solicitante_id'],
+                    ':usuario_respuesta_id' => $usuarioId
+                ]);
+            }
+
+            $nuevoEstado = $decision === 'aprobar' ? 'aprobada' : 'rechazada';
+            $update = $this->pdo->prepare("
+                UPDATE tb_solicitudes_alta_equipos
+                SET estado = :estado, usuario_respuesta_id = :usuario_id,
+                    fecha_respuesta = NOW(), motivo_respuesta = :motivo
+                WHERE id = :id AND estado = 'pendiente'
+            ");
+            $update->execute([
+                ':estado' => $nuevoEstado,
+                ':usuario_id' => $usuarioId,
+                ':motivo' => $motivo !== null && trim($motivo) !== '' ? trim($motivo) : null,
+                ':id' => $solicitudId
+            ]);
+
+            $historial = $this->pdo->prepare("
+                INSERT INTO tb_liga_historial
+                    (liga_id, usuario_id, accion, campo, valor_anterior, valor_nuevo, descripcion)
+                VALUES (:liga_id, :usuario_id, :accion, 'solicitud_alta_equipo',
+                        'Pendiente', :nuevo, :descripcion)
+            ");
+            $historial->execute([
+                ':liga_id' => $ligaId,
+                ':usuario_id' => $usuarioId,
+                ':accion' => $decision === 'aprobar' ? 'alta_equipo_aprobada' : 'alta_equipo_rechazada',
+                ':nuevo' => $solicitud['equipo_nombre'] . ' (' . $nuevoEstado . ')',
+                ':descripcion' => $decision === 'aprobar'
+                    ? 'La liga aprobó el alta del equipo solicitado por ' . ($solicitud['organismo'] ?: 'el administrador de plataforma') . '.'
+                    : 'La liga rechazó el alta del equipo solicitado por ' . ($solicitud['organismo'] ?: 'el administrador de plataforma') . '.'
+            ]);
+
+            $comunicacionUpdate = $this->pdo->prepare("
+                UPDATE tb_comunicacion_destinatarios cd
+                INNER JOIN tb_comunicaciones c ON c.id = cd.comunicacion_id
+                SET cd.estado = 'atendida',
+                    cd.fecha_atencion = NOW(),
+                    cd.observaciones = :observaciones,
+                    c.estado = 'atendida'
+                WHERE c.origen_modulo = 'equipos'
+                  AND c.origen_entidad = 'solicitud_alta_equipo'
+                  AND c.origen_entidad_id = :solicitud_id
+            ");
+            $comunicacionUpdate->execute([
+                ':observaciones' => $decision === 'aprobar'
+                    ? 'La liga aprobó la solicitud de alta.'
+                    : ('La liga rechazó la solicitud de alta.' . ($motivo ? ' Motivo: ' . trim($motivo) : '')),
+                ':solicitud_id' => $solicitudId
+            ]);
+
+            $respuesta = $this->pdo->prepare("
+                INSERT INTO tb_comunicacion_respuestas
+                    (comunicacion_id, usuario_id, tipo_respuesta, mensaje, estado)
+                SELECT c.id, :usuario_id, :tipo_respuesta, :mensaje, 'registrada'
+                FROM tb_comunicaciones c
+                WHERE c.origen_modulo = 'equipos'
+                  AND c.origen_entidad = 'solicitud_alta_equipo'
+                  AND c.origen_entidad_id = :solicitud_id
+                LIMIT 1
+            ");
+            $respuesta->execute([
+                ':usuario_id' => $usuarioId,
+                ':tipo_respuesta' => $decision === 'aprobar' ? 'aprobacion_alta_equipo' : 'rechazo_alta_equipo',
+                ':mensaje' => $decision === 'aprobar'
+                    ? 'La liga aprobó el alta del equipo.'
+                    : ('La liga rechazó el alta del equipo.' . ($motivo ? ' Motivo: ' . trim($motivo) : '')),
+                ':solicitud_id' => $solicitudId
+            ]);
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
      * El equipo titular aprueba o rechaza su solicitud de participación.
      * La fila se conserva siempre para mantener el historial por temporada.
      */
