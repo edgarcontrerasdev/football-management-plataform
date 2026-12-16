@@ -335,7 +335,9 @@ final class AfiliacionesController
                     SELECT au.id, au.equipo_id, au.liga_equipo_id, au.afiliado_id,
                            au.created_at, a.nombres, a.apellido_paterno, a.apellido_materno,
                            rf.nombre AS rol_funcional, e.nombre AS equipo,
-                           l.nombre AS liga, t.temporada
+                           l.nombre AS liga, t.temporada,
+                           le.estado_participacion, lt.estado AS estado_vinculo,
+                           t.estado AS estado_temporada, t.es_actual
                     FROM tb_autorizaciones_afiliacion_equipo au
                     INNER JOIN tb_afiliados a ON a.id = au.afiliado_id
                     INNER JOIN tb_roles_funcionales rf ON rf.id = au.rol_id
@@ -347,8 +349,6 @@ final class AfiliacionesController
                     WHERE au.estado = 'pendiente'
                       AND au.rol_solicitante = 'EQUIPO'
                       AND lt.liga_id IN ($marks)
-                      AND le.estado_participacion = 'activo'
-                      AND lt.estado = 'activo' AND t.estado = 'activa' AND t.es_actual = 1
                     ORDER BY au.created_at
                 ");
                 $stmtRevision->execute($ligas);
@@ -359,7 +359,9 @@ final class AfiliacionesController
                            af.estado_afiliacion, af.estado_tramite,
                            a.nombres, a.apellido_paterno, a.apellido_materno,
                            rf.nombre AS rol_funcional, e.nombre AS equipo,
-                           l.nombre AS liga, t.temporada, tr.id AS tramite_id
+                           l.nombre AS liga, t.temporada, tr.id AS tramite_id,
+                           le.estado_participacion, lt.estado AS estado_vinculo,
+                           t.estado AS estado_temporada, t.es_actual
                     FROM tb_afiliaciones af
                     INNER JOIN (
                         SELECT afiliacion_id, MAX(id) AS tramite_id
@@ -378,8 +380,6 @@ final class AfiliacionesController
                     WHERE af.estado_afiliacion = 'inactiva'
                       AND af.estado_tramite = 'en_proceso'
                       AND lt.liga_id IN ($marks)
-                      AND le.estado_participacion = 'activo'
-                      AND lt.estado = 'activo' AND t.estado = 'activa' AND t.es_actual = 1
                     ORDER BY tr.fecha_inicio, af.id
                 ");
                 $stmtTramites->execute($ligas);
@@ -419,7 +419,9 @@ final class AfiliacionesController
                     SELECT au.id, au.rol_solicitante, au.created_at,
                            a.nombres, a.apellido_paterno, a.apellido_materno,
                            rf.nombre AS rol_funcional, l.nombre AS liga,
-                           t.temporada, au.afiliado_id
+                           t.temporada, au.afiliado_id,
+                           le.estado_participacion, lt.estado AS estado_vinculo,
+                           t.estado AS estado_temporada, t.es_actual
                     FROM tb_autorizaciones_afiliacion_equipo au
                     INNER JOIN tb_afiliados a ON a.id = au.afiliado_id
                     INNER JOIN tb_roles_funcionales rf ON rf.id = au.rol_id
