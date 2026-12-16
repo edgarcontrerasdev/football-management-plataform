@@ -93,8 +93,8 @@ class Router
         ],
 
         /*
-         * AJAX queda accesible a usuarios autenticados por ahora.
-         * Sus acciones específicas deberán protegerse posteriormente.
+         * AJAX queda accesible a usuarios autenticados.
+         * Cada acción valida su rol y alcance antes de consultar o modificar datos.
          */
         'ajax' => [
             'controller' => 'AjaxController',
