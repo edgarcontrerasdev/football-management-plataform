@@ -253,8 +253,26 @@ class Equipo{
         }
 
         if (!empty($filtros['liga_id'])) {
-            $sql .= " AND e.liga_id = :liga_id";
-            $params[':liga_id'] = (int) $filtros['liga_id'];
+            $sql .= " AND (
+                e.liga_id = :liga_id_propietaria
+                OR EXISTS (
+                    SELECT 1
+                    FROM tb_liga_equipos le
+                    INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                    WHERE le.equipo_id = e.id
+                      AND lt.liga_id = :liga_id_participacion
+                )
+                OR EXISTS (
+                    SELECT 1
+                    FROM tb_solicitudes_alta_equipos sa
+                    INNER JOIN tb_liga_temporadas slt ON slt.id = sa.liga_temporada_id
+                    WHERE sa.equipo_id = e.id
+                      AND slt.liga_id = :liga_id_solicitud
+                )
+            )";
+            $params[':liga_id_propietaria'] = (int) $filtros['liga_id'];
+            $params[':liga_id_participacion'] = (int) $filtros['liga_id'];
+            $params[':liga_id_solicitud'] = (int) $filtros['liga_id'];
         }
 
         if (array_key_exists('ids', $filtros)) {
@@ -300,8 +318,26 @@ class Equipo{
         }
 
         if (!empty($filtros['liga_id'])) {
-            $sql .= " AND e.liga_id = :liga_id";
-            $params[':liga_id'] = (int) $filtros['liga_id'];
+            $sql .= " AND (
+                e.liga_id = :liga_id_propietaria
+                OR EXISTS (
+                    SELECT 1
+                    FROM tb_liga_equipos le
+                    INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                    WHERE le.equipo_id = e.id
+                      AND lt.liga_id = :liga_id_participacion
+                )
+                OR EXISTS (
+                    SELECT 1
+                    FROM tb_solicitudes_alta_equipos sa
+                    INNER JOIN tb_liga_temporadas slt ON slt.id = sa.liga_temporada_id
+                    WHERE sa.equipo_id = e.id
+                      AND slt.liga_id = :liga_id_solicitud
+                )
+            )";
+            $params[':liga_id_propietaria'] = (int) $filtros['liga_id'];
+            $params[':liga_id_participacion'] = (int) $filtros['liga_id'];
+            $params[':liga_id_solicitud'] = (int) $filtros['liga_id'];
         }
 
         if (array_key_exists('ids', $filtros)) {
