@@ -52,10 +52,16 @@ final class AfiliacionesController
 
     private function ligasVisibles(): array
     {
-        if (Auth::role() === 'LIGA') {
+        $rol = Auth::role();
+        if ($rol === 'ADMIN') {
+            return array_map('intval', $this->db->query("
+                SELECT id FROM tb_ligas WHERE estado = 'activo'
+            ")->fetchAll(PDO::FETCH_COLUMN));
+        }
+        if ($rol === 'LIGA') {
             return array_map('intval', $this->authorization->getScopedEntityIds('liga') ?? []);
         }
-        if (Auth::role() === 'ORGANISMO') {
+        if ($rol === 'ORGANISMO') {
             $organismos = array_map('intval', $this->authorization->getScopedEntityIds('organismo') ?? []);
             if (!$organismos) return [];
             $marks = implode(',', array_fill(0, count($organismos), '?'));
@@ -64,6 +70,23 @@ final class AfiliacionesController
                 WHERE organismo_id IN ($marks) AND estado = 'activo' AND es_gestor = 1
             ");
             $stmt->execute($organismos);
+            return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+        }
+        if ($rol === 'EQUIPO') {
+            $equipos = $this->equiposDelUsuario();
+            if (!$equipos) return [];
+            $marks = implode(',', array_fill(0, count($equipos), '?'));
+            $stmt = $this->db->prepare("
+                SELECT DISTINCT lt.liga_id
+                FROM tb_liga_equipos le
+                INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+                WHERE le.equipo_id IN ($marks)
+                  AND le.estado_participacion = 'activo'
+                  AND lt.estado = 'activo'
+                  AND t.estado = 'activa'
+            ");
+            $stmt->execute($equipos);
             return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
         }
         return [];
