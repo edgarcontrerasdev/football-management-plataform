@@ -5,7 +5,12 @@ $e = static fn($v) => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8')
     <div class="entity-detail-heading d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div><h3 class="page-title mb-1">Detalle del organismo</h3><p class="page-details mb-0">Información y ligas relacionadas.</p></div>
         <div class="d-flex gap-2">
-            <?php if (!empty($organismo)): ?><a href="index.php?page=organismos&action=editar&id=<?= (int) $organismo['id'] ?>" class="btn btn-primary"><i class="fa-solid fa-pen me-1"></i>Editar</a><?php endif; ?>
+            <?php if (!empty($organismo)): ?>
+                <?php if (Auth::role() === 'ADMIN'): ?>
+                    <a href="index.php?page=users&action=create&rol=ORGANISMO&organismo_id=<?= (int) $organismo['id'] ?>" class="btn btn-outline-primary"><i class="fa-solid fa-user-plus me-1"></i>Asignar responsable</a>
+                <?php endif; ?>
+                <a href="index.php?page=organismos&action=editar&id=<?= (int) $organismo['id'] ?>" class="btn btn-primary"><i class="fa-solid fa-pen me-1"></i>Editar</a>
+            <?php endif; ?>
             <a href="index.php?page=organismos" class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i>Regresar</a>
         </div>
     </div>
