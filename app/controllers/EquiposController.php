@@ -558,11 +558,18 @@
             $clubes = $this->equipoModel->obtenerClubes((int) $id);
             $participaciones = $this->equipoModel->obtenerParticipacionesLigas((int) $id);
 
+            $ligasUsuario = Auth::role() === 'LIGA'
+                ? ($this->authorization->getScopedEntityIds('liga') ?? [])
+                : [];
+            $puedeEditar = Auth::role() === 'LIGA'
+                && !empty($equipo['liga_id'])
+                && in_array((int) $equipo['liga_id'], $ligasUsuario, true);
+
             view('pages.equipos.detalle.php', [
                 'equipo' => $equipo,
                 'clubes' => $clubes,
                 'participaciones' => $participaciones,
-                'puedeEditar' => Auth::role() === 'LIGA'
+                'puedeEditar' => $puedeEditar
             ]);
            
         }
