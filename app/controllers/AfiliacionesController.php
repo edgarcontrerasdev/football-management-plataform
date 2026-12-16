@@ -1031,6 +1031,188 @@ final class AfiliacionesController
         }
     }
 
+    /** Revisión final de una preafiliación: activa oficialmente o rechaza el trámite. */
+    public function resolverTramiteAfiliacion(): void
+    {
+        if (!$this->exigirMetodoPost()) return;
+        if (!in_array(Auth::role(), ['LIGA', 'ORGANISMO'], true)) {
+            $this->json(['success' => false, 'message' => 'Solo la liga o el organismo gestor puede resolver la afiliación.'], 403);
+            return;
+        }
+
+        $afiliacionId = (int) ($_POST['afiliacion_id'] ?? 0);
+        $decision = trim((string) ($_POST['decision'] ?? ''));
+        $motivo = trim((string) ($_POST['motivo'] ?? ''));
+        if ($afiliacionId <= 0 || !in_array($decision, ['activar', 'rechazar'], true)) {
+            $this->json(['success' => false, 'message' => 'Afiliación o decisión inválida.'], 422);
+            return;
+        }
+        if ($decision === 'rechazar' && $motivo === '') {
+            $this->json(['success' => false, 'message' => 'Indica el motivo del rechazo.'], 422);
+            return;
+        }
+        if (mb_strlen($motivo) > 500) {
+            $this->json(['success' => false, 'message' => 'El motivo no puede superar 500 caracteres.'], 422);
+            return;
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $referencia = $this->db->prepare("
+                SELECT afiliado_id FROM tb_afiliaciones WHERE id = :id
+            ");
+            $referencia->execute([':id' => $afiliacionId]);
+            $afiliadoId = (int) $referencia->fetchColumn();
+            if ($afiliadoId <= 0) {
+                $this->db->rollBack();
+                $this->json(['success' => false, 'message' => 'La afiliación no existe.'], 404);
+                return;
+            }
+
+            $bloqueo = $this->db->prepare("SELECT id FROM tb_afiliados WHERE id = :id FOR UPDATE");
+            $bloqueo->execute([':id' => $afiliadoId]);
+            if (!$bloqueo->fetchColumn()) {
+                $this->db->rollBack();
+                $this->json(['success' => false, 'message' => 'La persona asociada ya no existe.'], 409);
+                return;
+            }
+
+            $stmt = $this->db->prepare("
+                SELECT af.*, le.equipo_id, le.estado_participacion,
+                       lt.liga_id, lt.estado AS estado_vinculo,
+                       t.estado AS estado_temporada, t.es_actual,
+                       tr.id AS tramite_id, tr.estado AS tramite_estado,
+                       e.nombre AS equipo
+                FROM tb_afiliaciones af
+                INNER JOIN tb_liga_equipos le ON le.id = af.liga_equipo_id
+                INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+                INNER JOIN tb_equipos e ON e.id = le.equipo_id
+                INNER JOIN (
+                    SELECT afiliacion_id, MAX(id) AS tramite_id
+                    FROM tb_tramites_afiliacion
+                    WHERE estado = 'en_proceso'
+                    GROUP BY afiliacion_id
+                ) ult ON ult.afiliacion_id = af.id
+                INNER JOIN tb_tramites_afiliacion tr ON tr.id = ult.tramite_id
+                WHERE af.id = :id
+                FOR UPDATE
+            ");
+            $stmt->execute([':id' => $afiliacionId]);
+            $afiliacion = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (
+                !$afiliacion
+                || $afiliacion['estado_afiliacion'] !== 'inactiva'
+                || $afiliacion['estado_tramite'] !== 'en_proceso'
+                || $afiliacion['tramite_estado'] !== 'en_proceso'
+                || !$this->puedeGestionarLiga((int) $afiliacion['liga_id'])
+            ) {
+                $this->db->rollBack();
+                $this->json(['success' => false, 'message' => 'La afiliación no está pendiente o está fuera de tu ámbito.'], 403);
+                return;
+            }
+
+            if (
+                $afiliacion['estado_participacion'] !== 'activo'
+                || $afiliacion['estado_vinculo'] !== 'activo'
+                || $afiliacion['estado_temporada'] !== 'activa'
+                || (int) $afiliacion['es_actual'] !== 1
+            ) {
+                $this->db->rollBack();
+                $this->json(['success' => false, 'message' => 'La participación o temporada ya no está vigente.'], 409);
+                return;
+            }
+
+            $activar = $decision === 'activar';
+            $nuevoEstadoAfiliacion = $activar ? 'activa' : 'inactiva';
+            $nuevoEstadoTramite = $activar ? 'finalizado' : 'rechazado';
+            $actualizarAfiliacion = $this->db->prepare("
+                UPDATE tb_afiliaciones
+                SET estado_afiliacion = :estado_afiliacion,
+                    estado_tramite = :estado_tramite,
+                    fecha_inicio = CASE WHEN :activar = 1 THEN CURDATE() ELSE fecha_inicio END,
+                    observaciones = CASE
+                        WHEN :motivo IS NULL THEN observaciones
+                        ELSE CONCAT(COALESCE(observaciones, ''), '\\n', :motivo)
+                    END
+                WHERE id = :id
+                  AND estado_afiliacion = 'inactiva'
+                  AND estado_tramite = 'en_proceso'
+            ");
+            $actualizarAfiliacion->execute([
+                ':estado_afiliacion' => $nuevoEstadoAfiliacion,
+                ':estado_tramite' => $nuevoEstadoTramite,
+                ':activar' => $activar ? 1 : 0,
+                ':motivo' => $motivo !== '' ? $motivo : null,
+                ':id' => $afiliacionId
+            ]);
+
+            $actualizarTramite = $this->db->prepare("
+                UPDATE tb_tramites_afiliacion
+                SET estado = :estado, fecha_revision = NOW(),
+                    fecha_resolucion = NOW(), usuario_revision_id = :usuario_revision,
+                    usuario_resolucion_id = :usuario_resolucion,
+                    observaciones = :observaciones
+                WHERE id = :id AND estado = 'en_proceso'
+            ");
+            $actualizarTramite->execute([
+                ':estado' => $nuevoEstadoTramite,
+                ':usuario_revision' => (int) Auth::id(),
+                ':usuario_resolucion' => (int) Auth::id(),
+                ':observaciones' => $motivo !== '' ? $motivo : ($activar ? 'Afiliación validada por el responsable institucional.' : null),
+                ':id' => (int) $afiliacion['tramite_id']
+            ]);
+
+            $historial = $this->db->prepare("
+                INSERT INTO tb_tramite_afiliacion_historial
+                    (tramite_id, estado_anterior, estado_nuevo, fecha, usuario_id, motivo, observaciones)
+                VALUES (:tramite, 'en_proceso', :nuevo, NOW(), :usuario, :motivo, :observaciones)
+            ");
+            $historial->execute([
+                ':tramite' => (int) $afiliacion['tramite_id'],
+                ':nuevo' => $nuevoEstadoTramite,
+                ':usuario' => (int) Auth::id(),
+                ':motivo' => $activar ? 'Afiliación activada oficialmente' : 'Afiliación rechazada',
+                ':observaciones' => $motivo !== '' ? $motivo : null
+            ]);
+
+            $solicitudStmt = $this->db->prepare("
+                SELECT id FROM tb_autorizaciones_afiliacion_equipo
+                WHERE afiliacion_id = :afiliacion_id
+                ORDER BY id DESC LIMIT 1
+            ");
+            $solicitudStmt->execute([':afiliacion_id' => $afiliacionId]);
+            $solicitudId = (int) $solicitudStmt->fetchColumn();
+            if ($solicitudId > 0) {
+                $mensaje = $activar
+                    ? 'La afiliación de ' . $afiliacion['equipo'] . ' fue validada y activada oficialmente.'
+                    : 'La afiliación de ' . $afiliacion['equipo'] . ' fue rechazada en la revisión institucional.' . ($motivo !== '' ? ' Motivo: ' . $motivo : '');
+                $this->notificarAutorizacionAfiliacion(
+                    $solicitudId,
+                    (int) $afiliacion['liga_id'],
+                    (int) $afiliacion['equipo_id'],
+                    ['EQUIPO'],
+                    'Resultado de revisión de afiliación',
+                    $mensaje,
+                    (int) Auth::id(),
+                    'resultado_afiliacion'
+                );
+            }
+
+            $this->db->commit();
+            $this->json([
+                'success' => true,
+                'message' => $activar
+                    ? 'La afiliación quedó activa oficialmente.'
+                    : 'La afiliación fue rechazada y se notificó al equipo.'
+            ]);
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            error_log('AfiliacionesController::resolverTramiteAfiliacion: ' . $e->getMessage());
+            $this->json(['success' => false, 'message' => 'No fue posible resolver la afiliación.'], 500);
+        }
+    }
+
     /** Alta de ficha personal; todavía no crea afiliación ni concede derechos deportivos. */
     public function crear(): void
     {
