@@ -375,7 +375,7 @@ final class AfiliacionesController
                            af.estado_afiliacion, af.estado_tramite,
                            a.nombres, a.apellido_paterno, a.apellido_materno,
                            rf.nombre AS rol_funcional, e.nombre AS equipo,
-                           l.nombre AS liga, t.temporada, tr.id AS tramite_id,
+                           l.nombre AS liga, t.temporada, tr.id AS tramite_id, l.estado AS estado_liga,
                            le.estado_participacion, lt.estado AS estado_vinculo,
                            t.estado AS estado_temporada, t.es_actual
                     FROM tb_afiliaciones af
@@ -479,7 +479,7 @@ final class AfiliacionesController
                     SELECT af.id AS afiliacion_id, af.estado_afiliacion, af.estado_tramite,
                            a.nombres, a.apellido_paterno, a.apellido_materno,
                            rf.nombre AS rol_funcional, e.nombre AS equipo,
-                           l.nombre AS liga, t.temporada, tr.id AS tramite_id
+                           l.nombre AS liga, t.temporada, tr.id AS tramite_id, l.estado AS estado_liga
                     FROM tb_afiliaciones af
                     INNER JOIN (
                         SELECT afiliacion_id, MAX(id) AS tramite_id
