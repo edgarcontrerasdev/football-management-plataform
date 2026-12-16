@@ -450,7 +450,8 @@ class Temporada
             SELECT t.id, t.temporada, t.fecha_inicio, t.fecha_fin, t.observaciones,
                    t.ambito_tipo, t.created_at, t.usuario_solicitante_id,
                    u.usuario AS solicitante,
-                   COALESCE(o.nombre, l.nombre) AS propietario_nombre
+                   COALESCE(o.nombre, l.nombre) AS propietario_nombre,
+                   o.estado AS organismo_estado, l.estado AS liga_estado
             FROM tb_temporadas t
             LEFT JOIN tb_usuarios u ON u.id = t.usuario_solicitante_id
             LEFT JOIN tb_organismos o ON t.ambito_tipo = 'organismo' AND o.id = t.organismo_id
