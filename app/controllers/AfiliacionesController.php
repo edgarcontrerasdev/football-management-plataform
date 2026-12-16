@@ -451,6 +451,7 @@ final class AfiliacionesController
                     INNER JOIN tb_ligas l ON l.id = lt.liga_id
                     INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
                     WHERE au.equipo_id IN ($marks)
+                      AND (au.estado <> 'pendiente' OR au.rol_solicitante = 'EQUIPO')
                     ORDER BY au.created_at DESC
                 ");
                 $stmtPropias->execute($ids);
