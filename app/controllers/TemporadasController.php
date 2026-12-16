@@ -281,8 +281,8 @@ class TemporadasController{
         $propietarios = $this->temporadaModel->listarPropietarios();
 
         if ($rol !== 'ADMIN') {
-            $orgIds = $this->authorization->getScopedEntityIds('organismo') ?? [];
-            $ligaIds = $this->authorization->getScopedEntityIds('liga') ?? [];
+            $orgIds = array_map('intval', $this->authorization->getScopedEntityIds('organismo') ?? []);
+            $ligaIds = array_map('intval', $this->authorization->getScopedEntityIds('liga') ?? []);
             $propietarios['organismos'] = array_values(array_filter(
                 $propietarios['organismos'],
                 fn($item) => in_array((int) $item['id'], $orgIds, true)
