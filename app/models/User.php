@@ -32,6 +32,8 @@ class User
                     FROM tb_usuario_alcances ua
                     WHERE ua.usuario_id = u.id
                       AND ua.estado IN ('activo', 'pendiente')
+                      AND (ua.fecha_inicio IS NULL OR ua.fecha_inicio <= CURDATE())
+                      AND (ua.fecha_fin IS NULL OR ua.fecha_fin >= CURDATE())
                     ORDER BY CASE ua.tipo_entidad WHEN 'organismo' THEN 0 WHEN 'liga' THEN 1 ELSE 2 END, ua.id DESC
                     LIMIT 1
                 ) AS organismo_id,
@@ -42,6 +44,8 @@ class User
                         ON o.id = COALESCE(ua.organismo_id, CASE WHEN ua.tipo_entidad = 'organismo' THEN ua.entidad_id END)
                     WHERE ua.usuario_id = u.id
                       AND ua.estado IN ('activo', 'pendiente')
+                      AND (ua.fecha_inicio IS NULL OR ua.fecha_inicio <= CURDATE())
+                      AND (ua.fecha_fin IS NULL OR ua.fecha_fin >= CURDATE())
                     ORDER BY CASE ua.tipo_entidad WHEN 'organismo' THEN 0 WHEN 'liga' THEN 1 ELSE 2 END, ua.id DESC
                     LIMIT 1
                 ) AS organismo,
@@ -51,6 +55,8 @@ class User
                     WHERE ua.usuario_id = u.id
                       AND ua.tipo_entidad = 'liga'
                       AND ua.estado IN ('activo', 'pendiente')
+                      AND (ua.fecha_inicio IS NULL OR ua.fecha_inicio <= CURDATE())
+                      AND (ua.fecha_fin IS NULL OR ua.fecha_fin >= CURDATE())
                     ORDER BY ua.id DESC LIMIT 1
                 ) AS liga_id,
                 (
@@ -59,6 +65,8 @@ class User
                     WHERE ua.usuario_id = u.id
                       AND ua.tipo_entidad = 'equipo'
                       AND ua.estado IN ('activo', 'pendiente')
+                      AND (ua.fecha_inicio IS NULL OR ua.fecha_inicio <= CURDATE())
+                      AND (ua.fecha_fin IS NULL OR ua.fecha_fin >= CURDATE())
                     ORDER BY ua.id DESC LIMIT 1
                 ) AS equipo_id,
                 (
@@ -68,6 +76,8 @@ class User
                     WHERE ua.usuario_id = u.id
                       AND ua.tipo_entidad = 'liga'
                       AND ua.estado IN ('activo', 'pendiente')
+                      AND (ua.fecha_inicio IS NULL OR ua.fecha_inicio <= CURDATE())
+                      AND (ua.fecha_fin IS NULL OR ua.fecha_fin >= CURDATE())
                     ORDER BY ua.id DESC LIMIT 1
                 ) AS liga,
                 (
@@ -77,6 +87,8 @@ class User
                     WHERE ua.usuario_id = u.id
                       AND ua.tipo_entidad = 'equipo'
                       AND ua.estado IN ('activo', 'pendiente')
+                      AND (ua.fecha_inicio IS NULL OR ua.fecha_inicio <= CURDATE())
+                      AND (ua.fecha_fin IS NULL OR ua.fecha_fin >= CURDATE())
                     ORDER BY ua.id DESC LIMIT 1
                 ) AS equipo
             FROM tb_usuarios u
@@ -184,6 +196,8 @@ class User
                   AND ula.tipo_entidad = 'liga'
                   AND ula.entidad_id = :liga_id
                   AND ula.estado IN ('activo', 'pendiente')
+                  AND (ula.fecha_inicio IS NULL OR ula.fecha_inicio <= CURDATE())
+                  AND (ula.fecha_fin IS NULL OR ula.fecha_fin >= CURDATE())
             )";
             $params[':liga_id'] = (int) $filtros['liga'];
         }
@@ -194,6 +208,8 @@ class User
                 WHERE uoa.usuario_id = u.id
                   AND uoa.organismo_id = :organismo_id
                   AND uoa.estado IN ('activo', 'pendiente')
+                  AND (uoa.fecha_inicio IS NULL OR uoa.fecha_inicio <= CURDATE())
+                  AND (uoa.fecha_fin IS NULL OR uoa.fecha_fin >= CURDATE())
             )";
             $params[':organismo_id'] = (int) $filtros['organismo'];
         }
