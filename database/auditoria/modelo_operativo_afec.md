@@ -95,7 +95,7 @@ Un usuario no debe obtener acceso a una entidad solo porque alguien haya escrito
 10. El enrutador ahora declara roles permitidos por módulo. AJAX conserva acciones específicas con comprobación de rol; los controladores deben seguir validando alcance, estado y CSRF.
 11. La matriz de permisos base se incorpora mediante `20261216_matriz_permisos_base.sql`. Los permisos no sustituyen la validación del ámbito institucional.
 12. El flujo de preafiliación inicia un trámite pendiente; la revisión documental y la activación oficial posterior todavía requieren completar su circuito funcional.
-13. ADMIN no crea temporadas directamente en esta versión: las temporadas institucionales son responsabilidad del ORGANISMO, y las temporadas independientes corresponden a la LIGA independiente. Esta separación evita que el administrador global altere calendarios de los responsables institucionales.
+13. ADMIN puede proponer temporadas para un organismo o una liga independiente. La propuesta queda en `pendiente_autorizacion` y no puede vincularse ni activarse hasta que la acepte el responsable del ámbito. ORGANISMO y LIGA independiente conservan la creación directa de sus propias temporadas.
 
 ## Criterios técnicos para los ajustes
 
