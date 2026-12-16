@@ -91,7 +91,12 @@
                             </div>
                         </div>
                     </td>
-                    <td> <?= htmlspecialchars($user['rol_nombre'] ?? 'Sin rol'); ?> </td>
+                    <td>
+                        <?= htmlspecialchars($user['rol_nombre'] ?? 'Sin rol', ENT_QUOTES, 'UTF-8'); ?>
+                        <?php if ((int) ($user['asignaciones_pendientes'] ?? 0) > 0): ?>
+                            <div class="mt-1"><span class="badge text-bg-warning"><?= (int) $user['asignaciones_pendientes'] ?> asignación(es) pendiente(s)</span></div>
+                        <?php endif; ?>
+                    </td>
                     <td> <?= htmlspecialchars($user['organismo'] ?? '-', ENT_QUOTES, 'UTF-8'); ?> </td>
                     <td>
                     <div>@<?= htmlspecialchars($user['usuario']) ?></div>
