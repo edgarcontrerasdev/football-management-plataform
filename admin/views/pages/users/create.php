@@ -35,9 +35,9 @@ $escape = static fn($value) => htmlspecialchars((string) ($value ?? ''), ENT_QUO
                             <label class="form-label" for="organismo_id">Organismo responsable</label>
                             <select name="organismo_id" id="organismo_id" class="form-select">
                                 <option value="">Selecciona un organismo</option>
-                                <option value="0">Liga independiente (sin organismo)</option>
+                                <option value="0" <?= (int) ($old['organismo_id'] ?? -1) === 0 ? 'selected' : '' ?>>Liga independiente (sin organismo)</option>
                                 <?php foreach (($organismos ?? []) as $organismo): ?>
-                                    <option value="<?= (int) $organismo['id'] ?>"><?= $escape($organismo['nombre']) ?></option>
+                                    <option value="<?= (int) $organismo['id'] ?>" <?= (int) ($old['organismo_id'] ?? 0) === (int) $organismo['id'] ? 'selected' : '' ?>><?= $escape($organismo['nombre']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                             <small class="form-text">El administrador de organismo solo podrá gestionar este ámbito.</small>
@@ -51,20 +51,20 @@ $escape = static fn($value) => htmlspecialchars((string) ($value ?? ''), ENT_QUO
                             <option value="">Selecciona un rol</option>
                             <?php foreach (($roles ?? []) as $rol): ?>
                                 <?php if (($rol['estado'] ?? 'activo') === 'activo'): ?>
-                                    <option value="<?= (int) $rol['id'] ?>" data-role-key="<?= $escape(strtoupper($rol['clave'])) ?>"><?= $escape($rol['nombre']) ?></option>
+                                    <option value="<?= (int) $rol['id'] ?>" data-role-key="<?= $escape(strtoupper($rol['clave'])) ?>" <?= (int) ($old['rol_id'] ?? 0) === (int) $rol['id'] ? 'selected' : '' ?>><?= $escape($rol['nombre']) ?></option>
                                 <?php endif; ?>
                             <?php endforeach; ?>
                         </select>
                     </div>
                     <div class="mb-3 d-none" id="boxLiga">
                         <label class="form-label" for="liga_id">Liga asignada</label>
-                        <select name="liga_id" id="liga_id" class="form-select">
+                        <select name="liga_id" id="liga_id" class="form-select" data-selected="<?= (int) ($old['liga_id'] ?? 0) ?>">
                             <option value="">Selecciona una liga</option>
                         </select>
                     </div>
                     <div class="mb-3 d-none" id="boxEquipo">
                         <label class="form-label" for="equipo_id">Equipo asignado</label>
-                        <select name="equipo_id" id="equipo_id" class="form-select">
+                        <select name="equipo_id" id="equipo_id" class="form-select" data-selected="<?= (int) ($old['equipo_id'] ?? 0) ?>">
                             <option value="">Selecciona un equipo</option>
                         </select>
                     </div>
