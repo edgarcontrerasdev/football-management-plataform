@@ -21,63 +21,75 @@ class Router
 
         'dashboard' => [
             'controller' => 'DashboardController',
-            'permission' => null
+            'permission' => null,
+            'roles' => ['ADMIN', 'ORGANISMO', 'LIGA', 'EQUIPO', 'SUPERVISOR']
         ],
 
         'temporadas' => [
             'controller' => 'TemporadasController',
-            'permission' => 'temporadas.ver'
+            'permission' => 'temporadas.ver',
+            'roles' => ['ADMIN', 'ORGANISMO', 'LIGA', 'SUPERVISOR']
         ],
 
         'ligas' => [
             'controller' => 'LigasController',
-            'permission' => 'ligas.ver'
+            'permission' => 'ligas.ver',
+            'roles' => ['ADMIN', 'ORGANISMO', 'LIGA']
         ],
 
         'equipos' => [
             'controller' => 'EquiposController',
-            'permission' => 'equipos.ver'
+            'permission' => 'equipos.ver',
+            'roles' => ['ADMIN', 'ORGANISMO', 'LIGA', 'EQUIPO', 'SUPERVISOR']
         ],
 
         'clubes' => [
             'controller' => 'ClubesController',
-            'permission' => null
+            'permission' => null,
+            'roles' => ['ADMIN', 'SUPERVISOR']
         ],
 
         'organismos' => [
             'controller' => 'OrganismosController',
-            'permission' => null
+            'permission' => null,
+            'roles' => ['ADMIN', 'ORGANISMO', 'SUPERVISOR']
         ],
 
 
         'users' => [
             'controller' => 'UsersController',
-            'permission' => null
+            'permission' => null,
+            'roles' => ['ADMIN', 'ORGANISMO']
         ],
 
         'asignaciones' => [
             'controller' => 'UsersController',
-            'permission' => null
+            'permission' => null,
+            'roles' => ['ADMIN', 'ORGANISMO', 'LIGA', 'EQUIPO', 'SUPERVISOR']
         ],
 
         'afiliaciones' => [
             'controller' => 'AfiliacionesController',
-            'permission' => null
+            'permission' => null,
+            'roles' => ['ADMIN', 'ORGANISMO', 'LIGA', 'EQUIPO']
         ],
 
         'torneos' => [
             'controller' => 'TorneosController',
-            'permission' => 'torneos.ver'
+            'permission' => 'torneos.ver',
+            'roles' => ['ADMIN', 'ORGANISMO', 'LIGA', 'SUPERVISOR']
         ],
 
         'liga' => [
             'controller' => 'LigasController',
-            'permission' => 'liga.ver'
+            'permission' => 'liga.ver',
+            'roles' => ['LIGA']
         ],
 
         'equipo' => [
             'controller' => 'EquiposController',
-            'permission' => 'equipos.ver'
+            'permission' => 'equipos.ver',
+            'roles' => ['EQUIPO']
         ],
 
         /*
@@ -301,6 +313,15 @@ class Router
 
         $route = $this->routes[$this->page];
 
+        // Restricción explícita por rol antes de evaluar permisos de módulo.
+        // El permiso de ruta no sustituye la validación de alcance en el controlador.
+        if (
+            isset($route['roles'])
+            && !in_array($this->rol, $route['roles'], true)
+        ) {
+            $this->forbiddenPage();
+            return;
+        }
 
         /*
          * ---------------------------------------------------------
