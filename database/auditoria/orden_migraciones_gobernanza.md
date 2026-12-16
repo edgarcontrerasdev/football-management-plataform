@@ -25,6 +25,7 @@ Este documento acompaña a `preflight_gobernanza_afec.sql`. No ejecuta cambios.
 | 8 | `20261206_consentimiento_participacion_equipos.sql` | Agrega metadatos de solicitud/respuesta a `tb_liga_equipos`; confirmar que no haya columnas homónimas con tipos diferentes. |
 | 9 | `20261206_identificadores_afiliados_seguros.sql` | Crea la tabla de identificadores protegidos. Configurar las dos claves secretas independientes en el entorno antes de habilitar la funcionalidad; nunca incluirlas en el repositorio ni compartirlas. |
 | 10 | `20261207_roles_simultaneos_afiliacion.sql` | Ejecutar después de que exista `tb_autorizaciones_afiliacion_equipo` con el índice `uq_aut_afiliacion_pendiente`. Reemplaza la unicidad para incluir `rol_id`; detenerse si el índice esperado no existe o si hay duplicados pendientes. |
+| 11 | `20261216_asignaciones_usuarios_aceptacion.sql` | Agrega trazabilidad de quién propone y quién responde una asignación. No cambia el estado de los alcances existentes; las nuevas propuestas se crean pendientes desde la aplicación. Requiere `tb_usuario_alcances` y `tb_usuarios`. |
 
 ## Controles posteriores
 
