@@ -94,6 +94,15 @@ final class AfiliacionesController
 
     private function filtrarHistorial(array $afiliado): array
     {
+        if (Auth::role() === 'EQUIPO') {
+            $equipos = $this->equiposDelUsuario();
+            $afiliado['afiliaciones'] = array_values(array_filter(
+                $afiliado['afiliaciones'] ?? [],
+                static fn(array $item): bool => in_array((int) ($item['equipo_id'] ?? 0), $equipos, true)
+            ));
+            return $afiliado;
+        }
+
         $ligas = $this->ligasVisibles();
         $afiliado['afiliaciones'] = array_values(array_filter(
             $afiliado['afiliaciones'] ?? [],
@@ -558,7 +567,12 @@ final class AfiliacionesController
                 return;
             }
 
-            $resultados = array_map([$this, 'filtrarHistorial'], $this->afiliadoModel->buscarPorNombre($valor, 20, $this->ligasVisibles()));
+            $resultados = array_map([$this, 'filtrarHistorial'], $this->afiliadoModel->buscarPorNombre(
+                $valor,
+                20,
+                $this->ligasVisibles(),
+                Auth::role() === 'EQUIPO' ? $this->equiposDelUsuario() : []
+            ));
             $this->json(['success' => true, 'resultados' => $resultados]);
         } catch (InvalidArgumentException $e) {
             $this->json(['success' => false, 'message' => $e->getMessage()], 422);
