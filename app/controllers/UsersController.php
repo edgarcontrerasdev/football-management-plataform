@@ -447,7 +447,8 @@ class UsersController
                 'organismo_id' => $organismoId,
                 'organismo_scope' => $key === 'ORGANISMO',
                 'liga_id' => $ligaId,
-                'equipo_id' => $equipoId
+                'equipo_id' => $equipoId,
+                'usuario_asignador_id' => (int) Auth::id()
             ]);
 
             echo json_encode(['success' => true, 'mensaje' => 'Usuario creado correctamente.']);
@@ -533,6 +534,7 @@ class UsersController
                     'organismo_scope' => $key === 'ORGANISMO',
                     'liga_id' => $ligaId,
                     'equipo_id' => $equipoId,
+                    'usuario_asignador_id' => (int) Auth::id(),
                     'avatar' => $avatar
                 ];
                 $password = (string) ($_POST['password'] ?? '');
@@ -652,4 +654,70 @@ class UsersController
         }
         include ROOT_PATH . '/admin/views/pages/users/change_password.php';
     }
+
+    /**
+     * Bandeja personal de asignaciones institucionales pendientes.
+     * Esta pantalla está disponible para cualquier usuario autenticado,
+     * incluso cuando todavía no cuenta con un alcance activo.
+     */
+    public function misAsignaciones(): void
+    {
+        $asignaciones = $this->userModel->listarAsignacionesPendientes((int) Auth::id());
+        $viewPath = ROOT_PATH . '/admin/views/pages/users/asignaciones.php';
+        include ROOT_PATH . '/admin/views/layout.php';
+    }
+
+    public function aceptarAsignacion(): void
+    {
+        $this->resolverAsignacionActual('aceptar');
+    }
+
+    public function rechazarAsignacion(): void
+    {
+        $this->resolverAsignacionActual('rechazar');
+    }
+
+    private function resolverAsignacionActual(string $decision): void
+    {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            http_response_code(405);
+            header('Allow: POST');
+            exit('Método no permitido.');
+        }
+
+        $id = (int) ($_POST['asignacion_id'] ?? 0);
+        $motivo = trim((string) ($_POST['motivo'] ?? ''));
+
+        try {
+            if ($id <= 0) {
+                throw new RuntimeException('La asignación seleccionada no es válida.');
+            }
+            if ($decision === 'rechazar' && $motivo === '') {
+                throw new RuntimeException('Indica el motivo del rechazo.');
+            }
+            if (mb_strlen($motivo) > 500) {
+                throw new RuntimeException('El motivo no puede superar 500 caracteres.');
+            }
+
+            $this->userModel->resolverAsignacion(
+                $id,
+                (int) Auth::id(),
+                $decision,
+                $motivo !== '' ? $motivo : null
+            );
+
+            $_SESSION['success'] = $decision === 'aceptar'
+                ? 'La asignación fue aceptada. Ya tienes acceso al ámbito correspondiente.'
+                : 'La asignación fue rechazada. Se conservó el historial de la solicitud.';
+        } catch (Throwable $e) {
+            error_log('Error al resolver asignación de usuario: ' . $e->getMessage());
+            $_SESSION['error'] = $e instanceof RuntimeException
+                ? $e->getMessage()
+                : 'No fue posible resolver la asignación.';
+        }
+
+        header('Location: index.php?page=asignaciones&action=misAsignaciones');
+        exit;
+    }
+
 }
