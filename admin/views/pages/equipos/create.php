@@ -30,6 +30,7 @@
 <div class="card shadow-sm border-0 equipo-create-card entity-form-card">
     <div class="card-body p-0">
         <form id="formCreateEquipo" action="index.php?page=equipos&action=store" method="POST" enctype="multipart/form-data">
+            <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
             <div class="row g-0 entity-form-grid">
                 <div class="col-lg-8 p-4 entity-form-main">
                     <section class="equipo-form-section entity-form-section">
