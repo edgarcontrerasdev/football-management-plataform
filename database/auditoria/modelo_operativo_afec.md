@@ -25,7 +25,7 @@ Un usuario no debe obtener acceso a una entidad solo porque alguien haya escrito
 ## Flujos institucionales
 
 ### Organismos
-- ADMIN captura el organismo y designa al responsable.
+- ADMIN registra el organismo. Desde su detalle crea la cuenta del responsable o selecciona una cuenta existente y propone la asignación; el usuario debe aceptarla.
 - El registro y la asignación del responsable deben quedar trazables.
 - El responsable designado recibe una notificación y acepta o rechaza su asignación.
 - Mientras la asignación no esté aceptada, no debe habilitar administración efectiva del organismo.
