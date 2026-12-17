@@ -66,7 +66,7 @@ Un usuario no debe obtener acceso a una entidad solo porque alguien haya escrito
 - Una asignación propuesta queda pendiente hasta la aceptación del usuario designado. El usuario puede tener una cuenta activa y una asignación pendiente; no recibe acceso al ámbito pendiente hasta aceptar.
 - Rechazar o revocar una asignación no elimina la cuenta ni borra el historial.
 - La asignación aceptada se activa con fecha, actor y evidencia de aceptación.
-- En esta primera implementación cada cuenta conserva un solo rol principal y un alcance operativo. Una cuenta EQUIPO recibe solo el alcance de su equipo; no recibe permisos de administración de la liga propietaria. No se admite todavía administrar varios equipos o varios roles desde una misma cuenta. Si el usuario rechaza la propuesta, la cuenta sigue existiendo, pero no obtiene acceso al ámbito rechazado; la administración puede proponer una nueva designación.
+- En esta primera implementación cada cuenta conserva un solo rol principal y un alcance operativo. Una cuenta EQUIPO recibe solo el alcance de su equipo; no recibe permisos de administración de la liga propietaria. La asignación valida que la liga propietaria siga activa y dentro del ámbito del asignador, sin exigir que el equipo tenga una participación vigente en una temporada concreta. No se admite todavía administrar varios equipos o varios roles desde una misma cuenta. Si el usuario rechaza la propuesta, la cuenta sigue existiendo, pero no obtiene acceso al ámbito rechazado; la administración puede proponer una nueva designación.
 
 ## Matriz resumida de autorización
 
@@ -84,7 +84,7 @@ Un usuario no debe obtener acceso a una entidad solo porque alguien haya escrito
 
 ## Hallazgos y estado de implementación en la rama feature
 
-1. `tb_usuarios` conserva un solo `rol_id`. Una cuenta tiene un rol principal y un alcance operativo: ORGANISMO, LIGA o EQUIPO. EQUIPO recibe únicamente el alcance del equipo; la propiedad de liga se valida al crear la asignación, sin concederle permisos de LIGA. No se admite todavía administrar varios equipos o roles desde una misma cuenta.
+1. `tb_usuarios` conserva un solo `rol_id`. Una cuenta tiene un rol principal y un alcance operativo: ORGANISMO, LIGA o EQUIPO. EQUIPO recibe únicamente el alcance del equipo; se valida la propiedad permanente y la vigencia de su liga propietaria, sin exigir una temporada activa ni conceder permisos de LIGA. No se admite todavía administrar varios equipos o roles desde una misma cuenta.
 2. `Auth` guarda un solo rol en sesión y `AuthorizationService` resuelve permisos usando ese rol y los alcances activos.
 3. Las altas y cambios de alcance desde `UsersController` ahora crean propuestas pendientes, registran al usuario que las propone y generan comunicaciones dirigidas al usuario designado. La persona debe aceptar o rechazar desde `Mis asignaciones`. Un alcance pendiente no concede acceso; el enrutador exige el tipo de alcance operativo correspondiente al rol (organismo, liga o equipo) antes de permitir el acceso al módulo.
 4. La creación del organismo continúa siendo una operación ADMIN. Su responsable se asigna desde el acceso directo `Asignar responsable` en el detalle del organismo, usando el flujo de aceptación de usuarios. El organismo no obtiene administrador efectivo hasta que la asignación sea aceptada.
