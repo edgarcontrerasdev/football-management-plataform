@@ -152,7 +152,6 @@ class Temporada
                 FROM tb_temporadas t
                 WHERE t.id = :temporada_id
                   AND t.ambito_tipo = 'organismo'
-                  AND t.estado NOT IN ('finalizada', 'cerrada')
                 FOR UPDATE
             ");
             $temporada->execute([':temporada_id' => $temporadaId]);
@@ -191,13 +190,26 @@ class Temporada
             ");
             $existente->execute([':liga_id' => $ligaId, ':temporada_id' => $temporadaId]);
             $vinculo = $existente->fetch(PDO::FETCH_ASSOC);
+            $estadoAnteriorVinculo = $vinculo ? (string) $vinculo['estado'] : null;
+
+            if ($estadoAnteriorVinculo === $estado) {
+                $this->pdo->commit();
+                return true;
+            }
+
+            $temporadaOperable = in_array($datosTemporada['estado'], ['borrador', 'planeada', 'activa'], true);
+            if (
+                ($estado === 'activo' && (!$temporadaOperable || ($datosLiga['estado_liga'] ?? '') !== 'activo'))
+                || ($estado === 'rechazado' && in_array($datosTemporada['estado'], ['pendiente_autorizacion', 'rechazada'], true))
+                || ($estado === 'rechazado' && $vinculo && $estadoAnteriorVinculo !== 'pendiente')
+                || ($estado === 'revocado' && (!$temporadaOperable || !$vinculo || $estadoAnteriorVinculo !== 'activo'))
+            ) {
+                $this->pdo->rollBack();
+                return false;
+            }
 
             if ($vinculo) {
                 $anterior = (string) $vinculo['estado'];
-                if ($anterior === $estado) {
-                    $this->pdo->commit();
-                    return true;
-                }
                 $actualizar = $this->pdo->prepare("
                     UPDATE tb_liga_temporadas
                     SET estado = :estado,
