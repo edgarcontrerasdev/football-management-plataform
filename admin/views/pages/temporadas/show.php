@@ -73,6 +73,7 @@
                                             <div class="d-flex flex-wrap gap-2">
                                                 <?php if ($estadoParticipacion !== 'activo'): ?>
                                                     <form method="POST" action="index.php?page=temporadas&action=resolverParticipacionLiga">
+<input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
                                                         <input type="hidden" name="temporada_id" value="<?= (int) $temporada['id'] ?>">
                                                         <input type="hidden" name="liga_id" value="<?= (int) $ligaParticipante['liga_id'] ?>">
                                                         <input type="hidden" name="decision" value="aprobar">
@@ -81,6 +82,7 @@
                                                 <?php endif; ?>
                                                 <?php if (in_array($estadoParticipacion, ['no_vinculada', 'pendiente'], true)): ?>
                                                     <form method="POST" action="index.php?page=temporadas&action=resolverParticipacionLiga">
+<input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
                                                         <input type="hidden" name="temporada_id" value="<?= (int) $temporada['id'] ?>">
                                                         <input type="hidden" name="liga_id" value="<?= (int) $ligaParticipante['liga_id'] ?>">
                                                         <input type="hidden" name="decision" value="rechazar">
@@ -90,6 +92,7 @@
                                                 <?php if ($estadoParticipacion === 'activo'): ?>
                                                     <form method="POST" action="index.php?page=temporadas&action=resolverParticipacionLiga"
                                                           onsubmit="return confirm('¿Retirar la autorización de esta liga? Se conservará el historial de equipos y participaciones.');">
+<input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
                                                         <input type="hidden" name="temporada_id" value="<?= (int) $temporada['id'] ?>">
                                                         <input type="hidden" name="liga_id" value="<?= (int) $ligaParticipante['liga_id'] ?>">
                                                         <input type="hidden" name="decision" value="retirar">
@@ -122,6 +125,7 @@
             </a>
 
             <form method="POST" action="index.php?page=temporadas&action=activar" class="d-inline">
+<input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="id" value="<?= (int) $temporada['id']; ?>">
                 <button type="submit" class="btn btn-sm btn-success"
                     data-confirm="¿Confirmas que quieres activar esta temporada? Si aceptas se desactivará automáticamente la temporada ACTIVA">
@@ -131,6 +135,7 @@
 
             <?php if ($temporada['estado'] === 'borrador'): ?>
                 <form method="POST" action="index.php?page=temporadas&action=delete" class="d-inline">
+<input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="id" value="<?= (int) $temporada['id']; ?>">
                     <button type="submit" class="btn btn-sm btn-alert"
                         data-confirm="¿Deseas eliminar esta temporada?">
@@ -141,6 +146,7 @@
 
         <?php elseif ($puedeGestionarTemporada && $temporada['estado'] === 'activa'): ?>
             <form method="POST" action="index.php?page=temporadas&action=finalizar" class="d-inline">
+<input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="id" value="<?= (int) $temporada['id']; ?>">
                 <button type="submit" class="btn btn-sm btn-warning"
                     data-confirm="¿Finalizar esta temporada? La información se conservará para consulta y no se podrán realizar nuevas operaciones deportivas.">
@@ -149,6 +155,7 @@
             </form>
         <?php elseif ($puedeGestionarTemporada && $temporada['estado'] === 'finalizada'): ?>
             <form method="POST" action="index.php?page=temporadas&action=cerrar" class="d-inline">
+<input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="id" value="<?= (int) $temporada['id']; ?>">
                 <button type="submit" class="btn btn-sm btn-outline-danger"
                     data-confirm="¿Cerrar definitivamente esta temporada? Quedará disponible únicamente para consulta.">
