@@ -39,6 +39,20 @@
                         </h6>
 
                         <?php if (!empty($requiereLiga)): ?>
+                            <?php if (!empty($equiposReintentables)): ?>
+                                <div class="mb-3">
+                                    <label class="form-label" for="equipo_existente_id">Reintentar una solicitud rechazada (opcional)</label>
+                                    <select id="equipo_existente_id" name="equipo_existente_id" class="form-select">
+                                        <option value="0">Registrar un equipo nuevo</option>
+                                        <?php foreach ($equiposReintentables as $equipoAnterior): ?>
+                                            <option value="<?= (int) $equipoAnterior['id'] ?>" <?= (int) ($old['equipo_existente_id'] ?? 0) === (int) $equipoAnterior['id'] ? 'selected' : '' ?>>
+                                                <?= htmlspecialchars($equipoAnterior['nombre'], ENT_QUOTES, 'UTF-8') ?><?= !empty($equipoAnterior['siglas']) ? ' (' . htmlspecialchars($equipoAnterior['siglas'], ENT_QUOTES, 'UTF-8') . ')' : '' ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                    <small class="form-text text-muted">Si vuelves a solicitar un equipo rechazado, se conservarán su identidad y escudo; no se creará un duplicado.</small>
+                                </div>
+                            <?php endif; ?>
                             <div class="mb-3">
                                 <label class="form-label" for="liga_id">Liga a la que se solicita el alta <span class="text-danger">*</span></label>
                                 <select id="liga_id" name="liga_id" class="form-select" required>
@@ -63,10 +77,9 @@
                                 maxlength="150"
                                 value="<?= htmlspecialchars($old['nombre'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
                                 placeholder="Ej. Deportivo San Rafael"
-                                required
-                                autofocus
+                                <?= (int) ($old['equipo_existente_id'] ?? 0) > 0 ? '' : 'autofocus' ?>
                             >
-                            <small class="form-text text-muted">Nombre permanente con el que se identificará esta entidad en el sistema.</small>
+                            <small class="form-text text-muted">Nombre permanente de la entidad. Si seleccionaste un equipo anterior para reintentar, este campo se ignora y se conserva su identidad original.</small>
                         </div>
 
                         <div class="mb-3">
