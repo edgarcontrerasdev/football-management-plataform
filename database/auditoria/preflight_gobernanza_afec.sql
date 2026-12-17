@@ -138,12 +138,19 @@ GROUP BY afiliado_id, liga_equipo_id, rol_id
 HAVING COUNT(*) > 1
 ORDER BY afiliado_id, liga_equipo_id, rol_id;
 
--- B7. Equipos sin liga propietaria asignada. Pueden ser historicos ambiguos;
--- no asignar una liga automaticamente sin evidencia.
-SELECT id, nombre, siglas, liga_id
-FROM tb_equipos
-WHERE liga_id IS NULL
-ORDER BY id;
+-- B7. Equipos sin liga propietaria y sin solicitud de alta registrada.
+-- Los equipos con solicitudes pendientes/rechazadas son parte del flujo nuevo
+-- y permanecen sin propietario hasta que una liga apruebe el alta.
+-- Los resultados de esta consulta sí requieren revisión manual.
+SELECT e.id, e.nombre, e.siglas, e.liga_id
+FROM tb_equipos e
+WHERE e.liga_id IS NULL
+  AND NOT EXISTS (
+      SELECT 1
+      FROM tb_solicitudes_alta_equipos s
+      WHERE s.equipo_id = e.id
+  )
+ORDER BY e.id;
 
 -- B8. Comprobar si hay equipos relacionados historicamente con mas de una
 -- liga; estos no deben recibir propietario inferido automaticamente.
