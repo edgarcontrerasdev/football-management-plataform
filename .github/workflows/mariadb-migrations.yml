@@ -1,0 +1,46 @@
+name: AFEC-LAP - Migraciones MariaDB 10.4
+
+on:
+  push:
+    branches:
+      - feature/gobernanza-historicos-afec
+  pull_request:
+    branches:
+      - feature/gobernanza-historicos-afec
+
+permissions:
+  contents: read
+
+jobs:
+  migration-validation:
+    name: DDL base + migraciones incrementales
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:10.4.32
+        env:
+          MYSQL_ROOT_PASSWORD: afec_ci_root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pafec_ci_root"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      MYSQL_HOST: 127.0.0.1
+      MYSQL_PORT: 3306
+      MYSQL_USER: root
+      MYSQL_PWD: afec_ci_root
+      MYSQL_DATABASE: afec_v2
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v4
+
+      - name: Instalar cliente MariaDB
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mariadb-client
+
+      - name: Ejecutar migraciones desde una base limpia
+        run: bash database/auditoria/validar_migraciones_mariadb.sh
