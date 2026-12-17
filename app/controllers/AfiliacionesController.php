@@ -552,7 +552,12 @@ final class AfiliacionesController
             }
 
             if (in_array($tipo, ['CURP', 'NUI'], true)) {
-                $resultado = $this->afiliadoModel->buscarPorIdentificador($tipo, $valor);
+                $resultado = $this->afiliadoModel->buscarPorIdentificador(
+                    $tipo,
+                    $valor,
+                    $this->ligasVisibles(),
+                    Auth::role() === 'EQUIPO' ? $this->equiposDelUsuario() : []
+                );
                 $this->json(['success' => true, 'resultados' => $resultado ? [$this->filtrarHistorial($resultado)] : []]);
                 return;
             }
