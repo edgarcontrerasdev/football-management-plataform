@@ -1129,8 +1129,9 @@ final class AfiliacionesController
             $this->json(['success' => false, 'message' => 'Indica el motivo del rechazo.'], 422);
             return;
         }
-        if (mb_strlen($motivo) > 500) {
-            $this->json(['success' => false, 'message' => 'El motivo no puede superar 500 caracteres.'], 422);
+        // tb_tramite_afiliacion_historial.motivo admite 255 caracteres.
+        if (mb_strlen($motivo) > 255) {
+            $this->json(['success' => false, 'message' => 'El motivo no puede superar 255 caracteres.'], 422);
             return;
         }
 
