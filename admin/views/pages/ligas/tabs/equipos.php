@@ -32,6 +32,7 @@ $estadosDocumentacion = [
 
 <?php if (in_array(Auth::role(), ['LIGA', 'ORGANISMO'], true) && !empty($temporadaActual) && ($ligaTemporada['estado'] ?? '') === 'activo'): ?>
     <form method="POST" action="index.php?page=ligas&action=inscribirEquipo" class="card card-body border mb-4">
+<input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
         <input type="hidden" name="liga_id" value="<?= (int) $liga['id'] ?>">
         <input type="hidden" name="temporada_id" value="<?= (int) $temporadaActual['id'] ?>">
         <h6 class="mb-3">Registrar equipo en esta temporada</h6>
@@ -133,6 +134,7 @@ $estadosDocumentacion = [
                                 <div class="d-flex flex-wrap gap-1">
                                     <?php if ($estadoParticipacion === 'activo'): ?>
                                         <form method="POST" action="index.php?page=ligas&action=cambiarParticipacionEquipo">
+<input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
                                             <input type="hidden" name="liga_id" value="<?= (int) $liga['id'] ?>">
                                             <input type="hidden" name="liga_equipo_id" value="<?= (int) $equipo['liga_equipo_id'] ?>">
                                             <input type="hidden" name="estado" value="suspendido">
@@ -140,6 +142,7 @@ $estadosDocumentacion = [
                                         </form>
                                     <?php else: ?>
                                         <form method="POST" action="index.php?page=ligas&action=cambiarParticipacionEquipo">
+<input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
                                             <input type="hidden" name="liga_id" value="<?= (int) $liga['id'] ?>">
                                             <input type="hidden" name="liga_equipo_id" value="<?= (int) $equipo['liga_equipo_id'] ?>">
                                             <input type="hidden" name="estado" value="activo">
@@ -147,6 +150,7 @@ $estadosDocumentacion = [
                                         </form>
                                     <?php endif; ?>
                                     <form method="POST" action="index.php?page=ligas&action=cambiarParticipacionEquipo" class="d-flex flex-wrap gap-1">
+<input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
                                         <input type="hidden" name="liga_id" value="<?= (int) $liga['id'] ?>">
                                         <input type="hidden" name="liga_equipo_id" value="<?= (int) $equipo['liga_equipo_id'] ?>">
                                         <input type="hidden" name="estado" value="baja">
