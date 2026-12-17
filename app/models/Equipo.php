@@ -716,6 +716,11 @@ class Equipo{
             SELECT s.id, s.estado, s.created_at, s.fecha_respuesta,
                    s.motivo_respuesta, s.organismo_id,
                    e.id AS equipo_id, e.nombre AS equipo, e.siglas, e.escudo,
+                   e.liga_id AS equipo_liga_id,
+                   CASE WHEN EXISTS (
+                       SELECT 1 FROM tb_liga_equipos historial
+                       WHERE historial.equipo_id = e.id
+                   ) THEN 1 ELSE 0 END AS tiene_historial_participaciones,
                    lt.temporada_id, lt.estado AS liga_temporada_estado,
                    l.estado AS liga_estado, t.temporada,
                    t.estado AS temporada_estado, t.es_actual,
