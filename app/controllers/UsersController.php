@@ -299,6 +299,7 @@ class UsersController
                     SELECT COUNT(*)
                     FROM tb_liga_equipos le
                     INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                    INNER JOIN tb_equipos e ON e.id = le.equipo_id AND e.liga_id = lt.liga_id
                     INNER JOIN tb_liga_organismos lo ON lo.liga_id = lt.liga_id
                     WHERE lt.liga_id = :liga_id
                       AND le.equipo_id = :equipo_id
@@ -325,6 +326,7 @@ class UsersController
                     FROM tb_liga_equipos le
                     INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
                     INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
+                    INNER JOIN tb_equipos e ON e.id = le.equipo_id AND e.liga_id = lt.liga_id
                     WHERE lt.liga_id = :liga_id
                       AND le.equipo_id = :equipo_id
                       AND le.estado_participacion = 'activo'
