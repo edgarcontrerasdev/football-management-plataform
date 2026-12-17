@@ -610,21 +610,21 @@ class Equipo{
             }
 
             if ($reintento) {
-                $anterior = $this->pdo->prepare("
-                    SELECT id, organismo_id
+                $sqlAnterior = "
+                    SELECT id
                     FROM tb_solicitudes_alta_equipos
                     WHERE equipo_id = :equipo_id
                       AND estado = 'rechazada'
-                    ORDER BY id DESC
-                    LIMIT 1
-                    FOR UPDATE
-                ");
-                $anterior->execute([':equipo_id' => $equipoId]);
-                $solicitudAnterior = $anterior->fetch(PDO::FETCH_ASSOC);
-                if (
-                    !$solicitudAnterior
-                    || (!$esAdmin && (int) ($solicitudAnterior['organismo_id'] ?? 0) !== (int) ($organismoId ?? 0))
-                ) {
+                ";
+                $paramsAnterior = [':equipo_id' => $equipoId];
+                if (!$esAdmin) {
+                    $sqlAnterior .= " AND organismo_id = :organismo_id";
+                    $paramsAnterior[':organismo_id'] = (int) ($organismoId ?? 0);
+                }
+                $sqlAnterior .= " ORDER BY id DESC LIMIT 1 FOR UPDATE";
+                $anterior = $this->pdo->prepare($sqlAnterior);
+                $anterior->execute($paramsAnterior);
+                if (!$anterior->fetchColumn()) {
                     throw new RuntimeException('No puedes reutilizar este equipo. Solo se permite reintentar una solicitud rechazada dentro de tu ámbito.');
                 }
             }
