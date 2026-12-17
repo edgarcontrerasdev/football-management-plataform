@@ -594,6 +594,21 @@ class Equipo{
             if ($propietario === false || $propietario !== null) {
                 throw new RuntimeException('El equipo no existe o ya tiene una liga propietaria.');
             }
+
+            // No asignar por una solicitud nueva un equipo sin propietario que
+            // ya tenga participaciones históricas ambiguas en otras ligas.
+            $historialParticipaciones = $this->pdo->prepare("
+                SELECT id
+                FROM tb_liga_equipos
+                WHERE equipo_id = :equipo_id
+                LIMIT 1
+                FOR UPDATE
+            ");
+            $historialParticipaciones->execute([':equipo_id' => $equipoId]);
+            if ($historialParticipaciones->fetchColumn()) {
+                throw new RuntimeException('El equipo conserva participaciones históricas sin liga propietaria. Debe revisarse su titularidad antes de solicitar un nuevo alta.');
+            }
+
             if ($reintento) {
                 $anterior = $this->pdo->prepare("
                     SELECT id, organismo_id
