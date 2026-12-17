@@ -50,7 +50,7 @@ for migration in "${migrations[@]}"; do
 done
 
 echo "==> Comprobando estructura final"
-mysql_cmd --batch --skip-column-names "$DB_NAME" <<'SQL'
+checks="$(mysql_cmd --batch --skip-column-names "$DB_NAME" <<'SQL'
 SELECT IF(
     (SELECT COUNT(*) FROM information_schema.TABLES
      WHERE TABLE_SCHEMA = DATABASE()
@@ -89,5 +89,10 @@ SELECT IF(
     'ERROR: faltan columnas de gobernanza'
 );
 SQL
+)"
 
-echo "==> Migraciones compatibles con MariaDB ${MARIADB_VERSION:-10.4}."
+printf '%s\\n' "$checks"
+grep -q '^OK: tablas de gobernanza <<< "$checks"
+grep -q '^OK: columnas de gobernanza <<< "$checks"
+
+echo "==> Migraciones compatibles con MariaDB 10.4."
