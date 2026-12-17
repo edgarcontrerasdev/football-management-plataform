@@ -1,10 +1,11 @@
 <?php
 declare(strict_types = 1);
 
-$host = 'localhost';
-$dbname = 'afec_v2';
-$user = 'root';
-$pass = '';
+// Los valores locales actuales se conservan como fallback para XAMPP.
+$host = getenv('AFEC_DB_HOST') ?: 'localhost';
+$dbname = getenv('AFEC_DB_NAME') ?: 'afec_v2';
+$user = getenv('AFEC_DB_USER') ?: 'root';
+$pass = getenv('AFEC_DB_PASSWORD') ?: '';
 $dsn = "mysql:host={$host};dbname={$dbname};charset=utf8mb4";
 $options = [
     PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
