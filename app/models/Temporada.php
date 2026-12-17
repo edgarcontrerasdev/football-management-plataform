@@ -101,6 +101,7 @@ class Temporada
         $stmt = $this->pdo->prepare("
             SELECT l.id AS liga_id, l.nombre AS liga_nombre, l.siglas,
                    l.estado AS estado_liga,
+                   t.estado AS estado_temporada, t.es_actual,
                    lt.id AS liga_temporada_id,
                    COALESCE(lt.estado, 'no_vinculada') AS estado_participacion,
                    lt.fecha_solicitud, lt.fecha_alta,
