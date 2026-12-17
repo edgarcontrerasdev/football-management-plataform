@@ -80,6 +80,7 @@ class Temporada
             $sql
         );
         $sql .= " AND t.estado IN ('borrador', 'planeada', 'activa')
+                 AND (t.estado <> 'activa' OR t.es_actual = 1)
                  AND NOT EXISTS (
                     SELECT 1 FROM tb_liga_temporadas lt
                     WHERE lt.liga_id = :liga_id AND lt.temporada_id = t.id
