@@ -631,11 +631,6 @@
                 return;
             }
 
-            $organismoIdsReintento = $rol === 'ADMIN'
-                ? null
-                : ($this->authorization->getScopedEntityIds('organismo') ?? []);
-            $equiposReintentables = $this->equipoModel->listarEquiposReintentables($organismoIdsReintento);
-
             $error = $_SESSION['equipo_error'] ?? null;
             $old = $_SESSION['equipo_old'] ?? [];
             unset($_SESSION['equipo_error'], $_SESSION['equipo_old']);
@@ -1067,6 +1062,13 @@
                 view('403.php');
                 return;
             }
+
+            $organismoIdsReintento = $rol === 'ADMIN'
+                ? null
+                : ($rol === 'ORGANISMO' ? ($this->authorization->getScopedEntityIds('organismo') ?? []) : []);
+            $equiposReintentables = $rol === 'LIGA'
+                ? []
+                : $this->equipoModel->listarEquiposReintentables($organismoIdsReintento);
 
             $error = $_SESSION['equipo_error'] ?? null;
             $old = $_SESSION['equipo_old'] ?? [];
