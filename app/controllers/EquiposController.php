@@ -1129,8 +1129,11 @@
                            AND ua.entidad_id = lo.organismo_id
                            AND ua.usuario_id = :usuario_id
                            AND ua.estado = 'activo'
+                           AND (ua.fecha_inicio IS NULL OR ua.fecha_inicio <= CURDATE())
+                           AND (ua.fecha_fin IS NULL OR ua.fecha_fin >= CURDATE())
                         WHERE lo.liga_id = :liga_id
                           AND lo.estado = 'activo' AND lo.es_gestor = 1
+                        ORDER BY ua.id DESC
                         LIMIT 1
                     ");
                     $orgStmt->execute([
