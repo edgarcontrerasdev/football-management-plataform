@@ -35,7 +35,11 @@
                 return $this->authorization->getScopedEntityIds('equipo') ?? [];
             }
 
-            if (in_array($rol, ['ORGANISMO', 'LIGA'], true)) {
+            if (in_array($rol, ['ORGANISMO', 'LIGA', 'SUPERVISOR'], true)) {
+                $equiposDirectos = $rol === 'SUPERVISOR'
+                    ? ($this->authorization->getScopedEntityIds('equipo') ?? [])
+                    : [];
+
                 if ($rol === 'ORGANISMO') {
                     $organismoIds = $this->authorization->getScopedEntityIds('organismo') ?? [];
                     if (!$organismoIds) {
@@ -56,12 +60,33 @@
                     ");
                     $stmt->execute($params);
                     $ligaIds = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+                } elseif ($rol === 'SUPERVISOR') {
+                    $ligaIds = $this->authorization->getScopedEntityIds('liga') ?? [];
+                    $organismoIds = $this->authorization->getScopedEntityIds('organismo') ?? [];
+                    if ($organismoIds) {
+                        $marks = [];
+                        $params = [];
+                        foreach (array_values($organismoIds) as $i => $id) {
+                            $key = ':supervisor_org_' . $i;
+                            $marks[] = $key;
+                            $params[$key] = (int) $id;
+                        }
+                        $stmt = $this->db->prepare("
+                            SELECT DISTINCT liga_id
+                            FROM tb_liga_organismos
+                            WHERE organismo_id IN (" . implode(',', $marks) . ")
+                              AND estado = 'activo' AND es_gestor = 1
+                        ");
+                        $stmt->execute($params);
+                        $ligaIds = array_merge($ligaIds, array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN)));
+                    }
+                    $ligaIds = array_values(array_unique(array_map('intval', $ligaIds)));
                 } else {
                     $ligaIds = $this->authorization->getScopedEntityIds('liga') ?? [];
                 }
 
                 if (!$ligaIds) {
-                    return [];
+                    return array_values(array_unique(array_map('intval', $equiposDirectos)));
                 }
 
                 $ownerMarks = $participationMarks = $requestMarks = [];
@@ -100,7 +125,8 @@
                 ";
                 $stmt = $this->db->prepare($sql);
                 $stmt->execute($params);
-                return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+                $visibles = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+                return array_values(array_unique(array_merge($visibles, array_map('intval', $equiposDirectos))));
             }
 
             return $this->authorization->getScopedEntityIds('equipo') ?? [];
