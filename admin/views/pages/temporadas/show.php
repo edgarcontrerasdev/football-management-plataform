@@ -51,7 +51,11 @@
                             <?php foreach ($ligasParticipantes as $ligaParticipante): ?>
                                 <?php
                                     $puedeGestionarLiga = $puedeGestionarParticipantes && !empty($ligaParticipante['puede_gestionar']);
-                                    $puedeAprobarLiga = $puedeGestionarLiga && ($ligaParticipante['estado_liga'] ?? '') === 'activo';
+                                    $temporadaPermiteAutorizarLiga = in_array(($ligaParticipante['estado_temporada'] ?? ''), ['borrador', 'planeada'], true)
+                                        || (($ligaParticipante['estado_temporada'] ?? '') === 'activa' && (int) ($ligaParticipante['es_actual'] ?? 0) === 1);
+                                    $puedeAprobarLiga = $puedeGestionarLiga
+                                        && ($ligaParticipante['estado_liga'] ?? '') === 'activo'
+                                        && $temporadaPermiteAutorizarLiga;
                                     $estadoParticipacion = $ligaParticipante['estado_participacion'];
                                     $claseEstado = $estadoParticipacion === 'activo'
                                         ? 'success'
@@ -82,7 +86,7 @@
                                                     </form>
                                                 <?php endif; ?>
                                                 <?php if ($estadoParticipacion !== 'activo' && !$puedeAprobarLiga): ?>
-                                                    <span class="small text-warning align-self-center">La liga está inactiva o su vínculo gestor no está vigente; no se puede autorizar.</span>
+                                                    <span class="small text-warning align-self-center">La liga o la temporada no está vigente para autorizar; solo puedes rechazar la solicitud pendiente.</span>
                                                 <?php endif; ?>
                                                 <?php if (in_array($estadoParticipacion, ['no_vinculada', 'pendiente'], true)): ?>
                                                     <form method="POST" action="index.php?page=temporadas&action=resolverParticipacionLiga">
