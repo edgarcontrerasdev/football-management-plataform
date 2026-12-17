@@ -91,8 +91,8 @@ SELECT IF(
 SQL
 )"
 
-printf '%s\\n' "$checks"
-grep -q '^OK: tablas de gobernanza <<< "$checks"
-grep -q '^OK: columnas de gobernanza <<< "$checks"
+printf '%s\n' "$checks"
+grep -q "OK: tablas de gobernanza" <<< "$checks"
+grep -q "OK: columnas de gobernanza" <<< "$checks"
 
 echo "==> Migraciones compatibles con MariaDB 10.4."
