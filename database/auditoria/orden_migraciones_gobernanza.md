@@ -39,7 +39,7 @@ Este documento acompaña a `preflight_gobernanza_afec.sql`. No ejecuta cambios.
 3. Investigar solicitudes pendientes duplicadas antes de reconstruir su índice.
 4. Revisar participaciones activas en temporadas finalizadas o vínculos revocados, así como afiliaciones activas/en_proceso asociadas. Conservar los registros; resolver cada caso con una decisión administrativa trazable.
 5. Revisar equipos sin `liga_id`. Un equipo relacionado históricamente con varias ligas no debe recibir propietario por inferencia.
-6. Confirmar columnas, índices y FKs con `SHOW CREATE TABLE` en la copia de validación.
+6. Confirmar columnas, índices y FKs con `SHOW CREATE TABLE` en la copia de validación. El preflight B15-B17 contrasta específicamente las tablas de identificadores protegidos, autorizaciones de afiliación con roles simultáneos y trazabilidad de asignaciones, porque algunas pudieron crearse manualmente.
 7. Probar flujos de temporada, consentimiento de participación, afiliaciones y edición/cancelación de torneos sobre esa copia.
 
 ## Limitación conocida
