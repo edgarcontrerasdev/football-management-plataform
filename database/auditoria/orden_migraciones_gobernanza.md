@@ -7,7 +7,7 @@ Este documento acompaña a `preflight_gobernanza_afec.sql`. No ejecuta cambios.
 1. Hacer respaldo completo de `afec_v2` y verificar que puede restaurarse.
 2. Probar primero sobre una copia de la base; no sobre la única copia local.
 3. Confirmar versión de MariaDB y comparar estructura real con `database/afec_v2.sql`.
-4. Ejecutar el bloque A del preflight antes de la primera migración y conservar sus resultados. A5-A6 muestran la estructura real de las dos tablas que pudieron crearse manualmente; comparar columnas e índices antes de ejecutar sus migraciones.
+4. Ejecutar el bloque A del preflight antes de la primera migración y conservar sus resultados. A5-A6 muestran la estructura real de las dos tablas que pudieron crearse manualmente; A7 detecta columnas de migraciones no idempotentes que ya existan por una ejecución parcial. Comparar resultados antes de continuar.
 5. Revisar manualmente cada resultado. Ninguna migración de este conjunto debe usarse como herramienta para borrar o corregir historial ambiguo.
 6. No ejecutar una migración por segunda vez solo porque su archivo exista en Git. Algunas operaciones no son idempotentes y el repositorio no sustituye un registro de migraciones ejecutadas.
 
