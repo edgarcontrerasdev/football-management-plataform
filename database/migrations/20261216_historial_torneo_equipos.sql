@@ -30,4 +30,12 @@ SELECT te.torneo_id, te.equipo_id, NULL, 'retiro_historico',
        COALESCE(te.fecha_retiro, te.updated_at, te.created_at)
 FROM tb_torneo_equipos te
 WHERE te.estado_inscripcion = 'retirado'
-  AND te.fecha_retiro IS NOT NULL;
+  AND te.fecha_retiro IS NOT NULL
+  AND NOT EXISTS (
+      SELECT 1
+      FROM tb_torneo_equipo_historial h
+      WHERE h.torneo_id = te.torneo_id
+        AND h.equipo_id = te.equipo_id
+        AND h.accion = 'retiro_historico'
+        AND h.created_at = COALESCE(te.fecha_retiro, te.updated_at, te.created_at)
+  );
