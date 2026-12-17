@@ -1,4 +1,4 @@
-# Secretos locales
+# Secretos y configuraciones locales (se conserva únicamente la plantilla).
 /.env
-/.env.local
-/.env.*.local
+/.env.*
+!/.env.example
