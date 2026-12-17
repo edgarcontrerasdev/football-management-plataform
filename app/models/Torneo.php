@@ -115,6 +115,143 @@ class Torneo{
      * Retira participantes sin eliminar su rastro histórico.
      * Los partidos y reportes históricos pueden seguir referenciando estas filas.
      */
+    public function sincronizarEquipos(
+        int $torneoId,
+        array $equipoIds,
+        int $usuarioId,
+        string $motivoRetiro = 'Retiro por actualización de participantes'
+    ): void {
+        $propia = !$this->pdo->inTransaction();
+        if ($propia) {
+            $this->pdo->beginTransaction();
+        }
+
+        try {
+            $idsSeleccionados = array_values(array_unique(array_filter(
+                array_map('intval', $equipoIds),
+                static fn (int $id): bool => $id > 0
+            )));
+            $seleccionados = array_fill_keys($idsSeleccionados, true);
+
+            $consulta = $this->pdo->prepare("
+                SELECT id, equipo_id, estado_inscripcion
+                FROM tb_torneo_equipos
+                WHERE torneo_id = :torneo_id
+                FOR UPDATE
+            ");
+            $consulta->execute([':torneo_id' => $torneoId]);
+            $existentes = $consulta->fetchAll(PDO::FETCH_ASSOC);
+            $porEquipo = [];
+            foreach ($existentes as $fila) {
+                $porEquipo[(int) $fila['equipo_id']] = $fila;
+            }
+
+            $historial = $this->pdo->prepare("
+                INSERT INTO tb_torneo_equipo_historial
+                    (torneo_id, equipo_id, usuario_id, accion,
+                     estado_anterior, estado_nuevo, motivo)
+                VALUES
+                    (:torneo_id, :equipo_id, :usuario_id, :accion,
+                     :estado_anterior, :estado_nuevo, :motivo)
+            ");
+
+            $retirar = $this->pdo->prepare("
+                UPDATE tb_torneo_equipos
+                SET estado_inscripcion = 'retirado',
+                    fecha_retiro = NOW(),
+                    motivo_retiro = :motivo,
+                    updated_at = NOW()
+                WHERE id = :id AND estado_inscripcion <> 'retirado'
+            ");
+
+            $reincorporar = $this->pdo->prepare("
+                UPDATE tb_torneo_equipos
+                SET estado_inscripcion = 'activo',
+                    fecha_inscripcion = NOW(),
+                    fecha_autorizacion = NOW(),
+                    fecha_retiro = NULL,
+                    motivo_retiro = NULL,
+                    updated_at = NOW()
+                WHERE id = :id AND estado_inscripcion <> 'activo'
+            ");
+
+            $insertar = $this->pdo->prepare("
+                INSERT INTO tb_torneo_equipos
+                    (torneo_id, equipo_id, tipo_inscripcion, estado_inscripcion,
+                     fecha_inscripcion, fecha_autorizacion)
+                VALUES
+                    (:torneo_id, :equipo_id, 'normal', 'activo', NOW(), NOW())
+            ");
+
+            foreach ($porEquipo as $equipoId => $fila) {
+                $estadoAnterior = (string) $fila['estado_inscripcion'];
+                $estaSeleccionado = isset($seleccionados[$equipoId]);
+
+                if (!$estaSeleccionado && $estadoAnterior !== 'retirado') {
+                    $retirar->execute([
+                        ':motivo' => trim($motivoRetiro),
+                        ':id' => (int) $fila['id']
+                    ]);
+                    if ($retirar->rowCount() === 1) {
+                        $historial->execute([
+                            ':torneo_id' => $torneoId,
+                            ':equipo_id' => $equipoId,
+                            ':usuario_id' => $usuarioId,
+                            ':accion' => 'retiro',
+                            ':estado_anterior' => $estadoAnterior,
+                            ':estado_nuevo' => 'retirado',
+                            ':motivo' => trim($motivoRetiro)
+                        ]);
+                    }
+                    continue;
+                }
+
+                if ($estaSeleccionado && $estadoAnterior !== 'activo') {
+                    $reincorporar->execute([':id' => (int) $fila['id']]);
+                    if ($reincorporar->rowCount() === 1) {
+                        $historial->execute([
+                            ':torneo_id' => $torneoId,
+                            ':equipo_id' => $equipoId,
+                            ':usuario_id' => $usuarioId,
+                            ':accion' => $estadoAnterior === 'retirado' ? 'reincorporacion' : 'activacion',
+                            ':estado_anterior' => $estadoAnterior,
+                            ':estado_nuevo' => 'activo',
+                            ':motivo' => null
+                        ]);
+                    }
+                }
+            }
+
+            foreach ($idsSeleccionados as $equipoId) {
+                if (isset($porEquipo[$equipoId])) {
+                    continue;
+                }
+                $insertar->execute([
+                    ':torneo_id' => $torneoId,
+                    ':equipo_id' => $equipoId
+                ]);
+                $historial->execute([
+                    ':torneo_id' => $torneoId,
+                    ':equipo_id' => $equipoId,
+                    ':usuario_id' => $usuarioId,
+                    ':accion' => 'inscripcion',
+                    ':estado_anterior' => null,
+                    ':estado_nuevo' => 'activo',
+                    ':motivo' => null
+                ]);
+            }
+
+            if ($propia) {
+                $this->pdo->commit();
+            }
+        } catch (Throwable $e) {
+            if ($propia && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
     public function limpiarEquipos($torneoId){
         $sql = "UPDATE tb_torneo_equipos
                 SET estado_inscripcion = 'retirado',
