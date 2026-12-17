@@ -204,15 +204,21 @@ class User
 
         if (!empty($filtros['liga'])) {
             $sql .= " AND EXISTS (
-                SELECT 1 FROM tb_usuario_alcances ula
+                SELECT 1
+                FROM tb_usuario_alcances ula
+                LEFT JOIN tb_equipos e
+                    ON ula.tipo_entidad = 'equipo' AND e.id = ula.entidad_id
                 WHERE ula.usuario_id = u.id
-                  AND ula.tipo_entidad = 'liga'
-                  AND ula.entidad_id = :liga_id
+                  AND (
+                      (ula.tipo_entidad = 'liga' AND ula.entidad_id = :liga_scope_id)
+                      OR (ula.tipo_entidad = 'equipo' AND e.liga_id = :equipo_liga_id)
+                  )
                   AND ula.estado IN ('activo', 'pendiente')
                   AND (ula.fecha_inicio IS NULL OR ula.fecha_inicio <= CURDATE())
                   AND (ula.fecha_fin IS NULL OR ula.fecha_fin >= CURDATE())
             )";
-            $params[':liga_id'] = (int) $filtros['liga'];
+            $params[':liga_scope_id'] = (int) $filtros['liga'];
+            $params[':equipo_liga_id'] = (int) $filtros['liga'];
         }
 
         if (array_key_exists('organismo', $filtros) && $filtros['organismo'] !== null && $filtros['organismo'] !== '') {
