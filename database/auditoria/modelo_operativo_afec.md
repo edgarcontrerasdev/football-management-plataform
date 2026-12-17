@@ -100,6 +100,8 @@ Un usuario no debe obtener acceso a una entidad solo porque alguien haya escrito
 14. Los torneos solo admiten cambios mientras la liga, el vínculo de temporada y la temporada actual sigan vigentes. La sincronización de participantes no retira y vuelve a inscribir equipos que permanecen seleccionados; cada inscripción, retiro y reincorporación queda en `tb_torneo_equipo_historial`.
 15. Sigue pendiente una acción de interfaz para reenviar a otra liga una solicitud de alta de equipo rechazada usando la misma identidad del equipo. El modelo permite crear una nueva solicitud para el mismo equipo cuando no existe otra pendiente, pero todavía no se expone el reintento desde la pantalla.
 16. La activación final de afiliaciones sigue dependiendo de la comprobación manual de documentos; la carga, vigencia y validación documental automatizada es una fase posterior.
+17. El módulo de afiliaciones está disponible para ORGANISMO, LIGA y EQUIPO. ADMIN todavía no tiene una bandeja global de auditoría en modo solo lectura; debe definirse si se habilita y qué información personal puede consultar.
+18. Los movimientos de equipos en torneos quedan registrados en `tb_torneo_equipo_historial`, pero todavía no existe una pantalla específica para consultar esa bitácora.
 
 ## Criterios técnicos para los ajustes
 
