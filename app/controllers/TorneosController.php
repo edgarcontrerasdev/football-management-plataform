@@ -219,6 +219,24 @@ class TorneosController{
         $temporadaActiva    =   $this->temporadaModel->getActiva();
         $torneos            =   $this->torneoModel->getAll($this->idsLigasAutorizadas());
 
+        // Las métricas se calculan sobre el conjunto completo autorizado,
+        // no sobre la página actual del listado.
+        $metricas = [
+            'total' => count($torneos),
+            'activos' => count(array_filter(
+                $torneos,
+                static fn(array $torneo): bool => strtolower((string) ($torneo['estado'] ?? '')) === 'activo'
+            )),
+            'planeados' => count(array_filter(
+                $torneos,
+                static fn(array $torneo): bool => strtolower((string) ($torneo['estado'] ?? '')) === 'planeada'
+            )),
+            'finalizados' => count(array_filter(
+                $torneos,
+                static fn(array $torneo): bool => strtolower((string) ($torneo['estado'] ?? '')) === 'finalizado'
+            ))
+        ];
+
         //tabla final
         $tableData  =   TableService::make($tor,'torneos');
         $columns    =   $tableData['columns'];
