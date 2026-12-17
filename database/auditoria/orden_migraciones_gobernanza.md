@@ -30,6 +30,7 @@ Este documento acompaña a `preflight_gobernanza_afec.sql`. No ejecuta cambios.
 | 13 | `20261216_matriz_permisos_base.sql` | Crea los permisos de consulta que consume el enrutador y los asigna a los cinco roles base. Es idempotente y no sustituye la validación de alcance por entidad. |
 | 14 | `20261216_solicitudes_alta_temporadas.sql` | Agrega trazabilidad de propuesta y respuesta a `tb_temporadas`. ADMIN crea temporadas en estado `pendiente_autorizacion`; el ORGANISMO o la LIGA independiente propietaria debe aprobarlas antes de que puedan configurarse o activarse. |
 | 15 | `20261216_temporadas_nombre_reutilizable_tras_rechazo.sql` | Sustituye la unicidad por ámbito para excluir temporadas `rechazada` mediante una columna generada nullable. Conserva el registro rechazado y permite volver a proponer el mismo nombre. Ejecutar una sola vez después de las migraciones de temporadas. |
+| 16 | `20261216_historial_torneo_equipos.sql` | Crea `tb_torneo_equipo_historial` para registrar inscripciones, retiros y reincorporaciones de equipos a torneos; importa los retiros existentes que aún conservan fecha. Evita que al guardar la lista de participantes se borren los rastros anteriores. |
 
 ## Controles posteriores
 
