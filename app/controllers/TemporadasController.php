@@ -765,7 +765,7 @@ class TemporadasController{
         $puedeGestionarParticipantes = ($temporada['ambito_tipo'] ?? '') === 'organismo'
             && (Auth::user()['rol_clave'] ?? '') === 'ORGANISMO'
             && $this->authorization->hasScope('organismo', (int) $temporada['organismo_id'])
-            && !in_array($temporada['estado'], ['pendiente_autorizacion', 'rechazada', 'finalizada', 'cerrada'], true);
+            && !in_array($temporada['estado'], ['pendiente_autorizacion', 'rechazada'], true);
         $ligasParticipantes = ($temporada['ambito_tipo'] ?? '') === 'organismo'
             ? $this->temporadaModel->listarLigasParticipantes((int) $temporada['id'])
             : [];
