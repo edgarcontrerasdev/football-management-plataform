@@ -14,6 +14,8 @@ class LoginController
     {
         header('Content-Type: application/json; charset=utf-8');
 
+        require_once __DIR__ . '/../core/Env.php';
+        Env::load(__DIR__ . '/../../.env');
         require_once __DIR__ . '/../../config/database.php';
 
         Auth::start();
