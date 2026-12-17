@@ -49,15 +49,28 @@ class User
                     ORDER BY CASE ua.tipo_entidad WHEN 'organismo' THEN 0 WHEN 'liga' THEN 1 ELSE 2 END, ua.id DESC
                     LIMIT 1
                 ) AS organismo,
-                (
-                    SELECT ua.entidad_id
-                    FROM tb_usuario_alcances ua
-                    WHERE ua.usuario_id = u.id
-                      AND ua.tipo_entidad = 'liga'
-                      AND ua.estado IN ('activo', 'pendiente')
-                      AND (ua.fecha_inicio IS NULL OR ua.fecha_inicio <= CURDATE())
-                      AND (ua.fecha_fin IS NULL OR ua.fecha_fin >= CURDATE())
-                    ORDER BY ua.id DESC LIMIT 1
+                COALESCE(
+                    (
+                        SELECT ua.entidad_id
+                        FROM tb_usuario_alcances ua
+                        WHERE ua.usuario_id = u.id
+                          AND ua.tipo_entidad = 'liga'
+                          AND ua.estado IN ('activo', 'pendiente')
+                          AND (ua.fecha_inicio IS NULL OR ua.fecha_inicio <= CURDATE())
+                          AND (ua.fecha_fin IS NULL OR ua.fecha_fin >= CURDATE())
+                        ORDER BY ua.id DESC LIMIT 1
+                    ),
+                    (
+                        SELECT e.liga_id
+                        FROM tb_usuario_alcances ua
+                        INNER JOIN tb_equipos e ON e.id = ua.entidad_id
+                        WHERE ua.usuario_id = u.id
+                          AND ua.tipo_entidad = 'equipo'
+                          AND ua.estado IN ('activo', 'pendiente')
+                          AND (ua.fecha_inicio IS NULL OR ua.fecha_inicio <= CURDATE())
+                          AND (ua.fecha_fin IS NULL OR ua.fecha_fin >= CURDATE())
+                        ORDER BY ua.id DESC LIMIT 1
+                    )
                 ) AS liga_id,
                 (
                     SELECT ua.entidad_id
