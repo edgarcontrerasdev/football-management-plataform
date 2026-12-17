@@ -587,9 +587,11 @@ class User
                         SELECT le.id
                         FROM tb_liga_equipos le
                         INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                        INNER JOIN tb_equipos e ON e.id = le.equipo_id
                         INNER JOIN tb_ligas l ON l.id = lt.liga_id
                         INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
                         WHERE le.equipo_id = :equipo_id
+                          AND lt.liga_id = e.liga_id
                           AND l.estado = 'activo'
                           AND le.estado_participacion = 'activo'
                           AND lt.estado = 'activo'
