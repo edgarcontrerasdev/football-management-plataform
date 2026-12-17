@@ -534,10 +534,11 @@ class TorneosController{
                 }
             }
 
-            $this->torneoModel->limpiarEquipos($torneoId);
-            foreach ($equipoIds as $equipoId) {
-                $this->torneoModel->asignarEquipo((int) $torneoId, $equipoId);
-            }
+            $this->torneoModel->sincronizarEquipos(
+                (int) $torneoId,
+                $equipoIds,
+                (int) Auth::id()
+            );
             $this->db->commit();
             echo json_encode(['success' => true]);
         } catch (Throwable $e) {
