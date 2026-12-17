@@ -162,7 +162,7 @@ class Temporada
             }
 
             $liga = $this->pdo->prepare("
-                SELECT l.nombre
+                SELECT l.nombre, l.estado AS estado_liga
                 FROM tb_ligas l
                 INNER JOIN tb_liga_organismos lo ON lo.liga_id = l.id
                 WHERE l.id = :liga_id
@@ -175,8 +175,9 @@ class Temporada
                 ':liga_id' => $ligaId,
                 ':organismo_id' => (int) $datosTemporada['organismo_id']
             ]);
-            $ligaNombre = $liga->fetchColumn();
-            if (!$ligaNombre) {
+            $datosLiga = $liga->fetch(PDO::FETCH_ASSOC);
+            $ligaNombre = $datosLiga['nombre'] ?? null;
+            if (!$ligaNombre || ($estado === 'activo' && ($datosLiga['estado_liga'] ?? '') !== 'activo')) {
                 $this->pdo->rollBack();
                 return false;
             }
