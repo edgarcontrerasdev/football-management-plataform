@@ -495,6 +495,47 @@ class Equipo{
 
 
     /**
+     * Equipos sin propietario cuya última solicitud fue rechazada.
+     * Permite volver a solicitar el alta sin duplicar la identidad del equipo.
+     */
+    public function listarEquiposReintentables(?array $organismoIds = null): array
+    {
+        $sql = "
+            SELECT e.id, e.nombre, e.siglas,
+                   MAX(s.fecha_respuesta) AS fecha_ultimo_rechazo
+            FROM tb_equipos e
+            INNER JOIN tb_solicitudes_alta_equipos s ON s.equipo_id = e.id
+            WHERE e.liga_id IS NULL
+              AND s.estado = 'rechazada'
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM tb_solicitudes_alta_equipos pendiente
+                  WHERE pendiente.equipo_id = e.id
+                    AND pendiente.estado = 'pendiente'
+              )
+        ";
+        $params = [];
+        if ($organismoIds !== null) {
+            $ids = array_values(array_unique(array_filter(array_map('intval', $organismoIds), static fn(int $id): bool => $id > 0)));
+            if (!$ids) return [];
+            $marks = [];
+            foreach ($ids as $i => $id) {
+                $key = ':org_' . $i;
+                $marks[] = $key;
+                $params[$key] = $id;
+            }
+            $sql .= " AND s.organismo_id IN (" . implode(',', $marks) . ")";
+        }
+        $sql .= "
+            GROUP BY e.id, e.nombre, e.siglas
+            ORDER BY MAX(s.fecha_respuesta) DESC, e.nombre
+        ";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
      * Registra una solicitud de alta iniciada por ADMIN u ORGANISMO.
      * El equipo queda sin liga propietaria hasta la aprobación de la liga.
      */
@@ -502,7 +543,9 @@ class Equipo{
         int $equipoId,
         int $ligaTemporadaId,
         ?int $organismoId,
-        int $usuarioId
+        int $usuarioId,
+        bool $reintento = false,
+        bool $esAdmin = false
     ): int {
         $propia = !$this->pdo->inTransaction();
         if ($propia) {
@@ -550,6 +593,25 @@ class Equipo{
             $propietario = $equipoStmt->fetchColumn();
             if ($propietario === false || $propietario !== null) {
                 throw new RuntimeException('El equipo no existe o ya tiene una liga propietaria.');
+            }
+            if ($reintento) {
+                $anterior = $this->pdo->prepare("
+                    SELECT id, organismo_id
+                    FROM tb_solicitudes_alta_equipos
+                    WHERE equipo_id = :equipo_id
+                      AND estado = 'rechazada'
+                    ORDER BY id DESC
+                    LIMIT 1
+                    FOR UPDATE
+                ");
+                $anterior->execute([':equipo_id' => $equipoId]);
+                $solicitudAnterior = $anterior->fetch(PDO::FETCH_ASSOC);
+                if (
+                    !$solicitudAnterior
+                    || (!$esAdmin && (int) ($solicitudAnterior['organismo_id'] ?? 0) !== (int) ($organismoId ?? 0))
+                ) {
+                    throw new RuntimeException('No puedes reutilizar este equipo. Solo se permite reintentar una solicitud rechazada dentro de tu ámbito.');
+                }
             }
 
             $insert = $this->pdo->prepare("
