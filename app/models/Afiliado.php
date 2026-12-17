@@ -16,20 +16,55 @@ class Afiliado
     /**
      * Busca por CURP/NUI sin almacenar ni comparar identificadores en texto plano.
      */
-    public function buscarPorIdentificador(string $tipo, string $valor): ?array
-    {
+    public function buscarPorIdentificador(
+        string $tipo,
+        string $valor,
+        array $ligasVisibles = [],
+        array $equiposVisibles = []
+    ): ?array {
         $tipo = strtoupper(trim($tipo));
-        $hash = $this->identificadores->huella($tipo, $valor);
+        $ligasVisibles = array_values(array_unique(array_filter(
+            array_map('intval', $ligasVisibles),
+            static fn(int $id): bool => $id > 0
+        )));
+        $equiposVisibles = array_values(array_unique(array_filter(
+            array_map('intval', $equiposVisibles),
+            static fn(int $id): bool => $id > 0
+        )));
 
+        // Nunca revelar la identidad de una persona por un CURP/NUI que no
+        // tenga al menos una afiliación dentro del ámbito del usuario.
+        if (!$ligasVisibles) {
+            return null;
+        }
+
+        $ligaMarks = implode(',', array_fill(0, count($ligasVisibles), '?'));
+        $filtroEquipos = '';
+        if ($equiposVisibles) {
+            $filtroEquipos = ' AND le.equipo_id IN (' .
+                implode(',', array_fill(0, count($equiposVisibles), '?')) . ')';
+        }
+
+        $hash = $this->identificadores->huella($tipo, $valor);
         $stmt = $this->pdo->prepare("
             SELECT a.id, a.nombres, a.apellido_paterno, a.apellido_materno,
                    a.estado, i.tipo, i.mascara AS identificador_mascara
             FROM tb_afiliado_identificadores i
             INNER JOIN tb_afiliados a ON a.id = i.afiliado_id
-            WHERE i.tipo = :tipo AND i.hash_busqueda = :hash
+            WHERE i.tipo = ?
+              AND i.hash_busqueda = ?
+              AND EXISTS (
+                  SELECT 1
+                  FROM tb_afiliaciones af
+                  INNER JOIN tb_liga_equipos le ON le.id = af.liga_equipo_id
+                  INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                  WHERE af.afiliado_id = a.id
+                    AND lt.liga_id IN ({$ligaMarks})
+                    {$filtroEquipos}
+              )
             LIMIT 1
         ");
-        $stmt->execute([':tipo' => $tipo, ':hash' => $hash]);
+        $stmt->execute(array_merge([$tipo, $hash], $ligasVisibles, $equiposVisibles));
         $afiliado = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$afiliado) {
