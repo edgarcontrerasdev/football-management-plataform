@@ -178,21 +178,13 @@ class UsersController
         $ligas = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         $sqlEquipos = "
-            SELECT DISTINCT e.id, e.nombre, lt.liga_id
+            SELECT DISTINCT e.id, e.nombre, e.liga_id
             FROM tb_equipos e
-            INNER JOIN tb_liga_equipos le ON le.equipo_id = e.id
-            INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
-            INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
-            INNER JOIN tb_ligas l ON l.id = lt.liga_id
+            INNER JOIN tb_ligas l ON l.id = e.liga_id
             " . ($this->isPlatformAdmin()
                 ? "LEFT JOIN tb_liga_organismos lo ON lo.liga_id = l.id AND lo.estado = 'activo' AND lo.es_gestor = 1"
                 : "INNER JOIN tb_liga_organismos lo ON lo.liga_id = l.id AND lo.estado = 'activo' AND lo.es_gestor = 1") . "
-            WHERE e.liga_id = lt.liga_id
-              AND le.estado_participacion = 'activo'
-              AND lt.estado = 'activo'
-              AND t.estado = 'activa'
-              AND t.es_actual = 1
-              AND l.estado = 'activo'
+            WHERE l.estado = 'activo'
               " . ($this->isPlatformAdmin()
                     ? "AND (lo.id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM tb_liga_organismos lo_any WHERE lo_any.liga_id = l.id AND lo_any.estado = 'activo' AND lo_any.es_gestor = 1))"
                     : "AND lo.organismo_id = :organismo_id") . "
@@ -295,57 +287,20 @@ class UsersController
             if (!$equipoId) {
                 return ['Selecciona el equipo que tendrá asignado esta cuenta.'];
             }
-            if ($organismoId !== null) {
-                $teamCheck = $this->db->prepare("
-                    SELECT COUNT(*)
-                    FROM tb_liga_equipos le
-                    INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
-                    INNER JOIN tb_equipos e ON e.id = le.equipo_id AND e.liga_id = lt.liga_id
-                    INNER JOIN tb_liga_organismos lo ON lo.liga_id = lt.liga_id
-                    WHERE lt.liga_id = :liga_id
-                      AND le.equipo_id = :equipo_id
-                      AND lo.organismo_id = :organismo_id
-                      AND lo.estado = 'activo'
-                      AND lo.es_gestor = 1
-                      AND le.estado_participacion = 'activo'
-                      AND lt.estado = 'activo'
-                      AND EXISTS (
-                          SELECT 1 FROM tb_temporadas t
-                          WHERE t.id = lt.temporada_id
-                            AND t.estado = 'activa'
-                            AND t.es_actual = 1
-                      )
-                ");
-                $teamCheck->execute([
-                    ':liga_id' => $ligaId,
-                    ':equipo_id' => $equipoId,
-                    ':organismo_id' => $organismoId
-                ]);
-            } else {
-                $teamCheck = $this->db->prepare("
-                    SELECT COUNT(*)
-                    FROM tb_liga_equipos le
-                    INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
-                    INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
-                    INNER JOIN tb_equipos e ON e.id = le.equipo_id AND e.liga_id = lt.liga_id
-                    WHERE lt.liga_id = :liga_id
-                      AND le.equipo_id = :equipo_id
-                      AND le.estado_participacion = 'activo'
-                      AND lt.estado = 'activo'
-                      AND t.estado = 'activa'
-                      AND t.es_actual = 1
-                      AND NOT EXISTS (
-                          SELECT 1 FROM tb_liga_organismos lo
-                          WHERE lo.liga_id = lt.liga_id AND lo.estado = 'activo' AND lo.es_gestor = 1
-                      )
-                ");
-                $teamCheck->execute([
-                    ':liga_id' => $ligaId,
-                    ':equipo_id' => $equipoId
-                ]);
-            }
+            $teamCheck = $this->db->prepare("
+                SELECT COUNT(*)
+                FROM tb_equipos e
+                INNER JOIN tb_ligas l ON l.id = e.liga_id
+                WHERE e.id = :equipo_id
+                  AND e.liga_id = :liga_id
+                  AND l.estado = 'activo'
+            ");
+            $teamCheck->execute([
+                ':liga_id' => $ligaId,
+                ':equipo_id' => $equipoId
+            ]);
             if ((int) $teamCheck->fetchColumn() === 0) {
-                return ['El equipo no tiene una inscripción activa en la liga y organismo seleccionados.'];
+                return ['El equipo no pertenece a la liga propietaria seleccionada o su liga está inactiva.'];
             }
         }
 
