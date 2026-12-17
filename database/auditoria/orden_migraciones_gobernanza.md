@@ -45,3 +45,10 @@ Este documento acompaña a `preflight_gobernanza_afec.sql`. No ejecuta cambios.
 ## Limitación conocida
 
 El preflight es deliberadamente de solo lectura y no decide qué registro histórico es correcto. Tampoco puede probar las transacciones, bloqueos `FOR UPDATE`, CSRF ni el renderizado web. Esas validaciones requieren ejecutar la aplicación y la base en un entorno de pruebas. No declarar la auditoría de despliegue cerrada hasta completar esas pruebas.
+
+
+## Validación automatizada
+
+La rama incluye `.github/workflows/mariadb-migrations.yml` y `database/auditoria/validar_migraciones_mariadb.sh`. El flujo levanta MariaDB 10.4.32, carga el DDL base, crea únicamente los registros mínimos que exige la migración inicial y aplica las migraciones en el orden indicado. Después verifica la presencia de tablas y columnas de gobernanza.
+
+Esta prueba comprueba compatibilidad DDL desde una base limpia; **no sustituye** el preflight sobre una copia de la base real `afec_v2`, la revisión de sus datos históricos ni las pruebas funcionales con usuarios y permisos reales.
