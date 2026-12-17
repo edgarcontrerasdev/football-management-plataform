@@ -809,6 +809,21 @@ class TemporadasController{
             ? $this->temporadaModel->listarLigasParticipantes((int) $temporada['id'])
             : [];
 
+        // Las ligas consultan únicamente su propia fila de participación.
+        // Un supervisor con alcance del organismo conserva la vista institucional completa.
+        $rolActual = Auth::role();
+        if (($temporada['ambito_tipo'] ?? '') === 'organismo') {
+            $supervisaOrganismo = $rolActual === 'SUPERVISOR'
+                && $this->authorization->hasScope('organismo', (int) $temporada['organismo_id']);
+            if ($rolActual === 'LIGA' || ($rolActual === 'SUPERVISOR' && !$supervisaOrganismo)) {
+                $ligaIdsVisibles = $this->authorization->getScopedEntityIds('liga') ?? [];
+                $ligasParticipantes = array_values(array_filter(
+                    $ligasParticipantes,
+                    static fn(array $liga): bool => in_array((int) ($liga['liga_id'] ?? 0), $ligaIdsVisibles, true)
+                ));
+            }
+        }
+
         //ruta de la vista show.php
         $viewPath = ROOT_PATH."/admin/views/pages/temporadas/show.php";
 
