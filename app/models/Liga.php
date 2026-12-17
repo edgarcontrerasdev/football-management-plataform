@@ -1141,6 +1141,9 @@ class Liga
         if ($estadoNuevo === 'baja' && $motivo === '') {
             throw new InvalidArgumentException('El motivo de baja es obligatorio.');
         }
+        if (mb_strlen($motivo) > 255) {
+            throw new InvalidArgumentException('El motivo de baja no puede superar 255 caracteres.');
+        }
 
         $this->pdo->beginTransaction();
         try {
