@@ -601,6 +601,11 @@
                 return;
             }
 
+            $organismoIdsReintento = $rol === 'ADMIN'
+                ? null
+                : ($this->authorization->getScopedEntityIds('organismo') ?? []);
+            $equiposReintentables = $this->equipoModel->listarEquiposReintentables($organismoIdsReintento);
+
             $error = $_SESSION['equipo_error'] ?? null;
             $old = $_SESSION['equipo_old'] ?? [];
             unset($_SESSION['equipo_error'], $_SESSION['equipo_old']);
@@ -1044,6 +1049,7 @@
                 'success' => $success,
                 'requiereLiga' => $rol !== 'LIGA',
                 'ligasDisponibles' => $ligasDisponibles,
+                'equiposReintentables' => $equiposReintentables,
                 'ligaId' => $ligaId
             ]);
         }
@@ -1130,19 +1136,36 @@
                 exit;
             }
 
+            $equipoExistenteId = (int) ($_POST['equipo_existente_id'] ?? 0);
             $nombre = trim((string) ($_POST['nombre'] ?? ''));
             $siglas = trim((string) ($_POST['siglas'] ?? ''));
             $observaciones = trim((string) ($_POST['observaciones'] ?? ''));
 
+            $organismoIdsReintento = $rol === 'ADMIN'
+                ? null
+                : ($this->authorization->getScopedEntityIds('organismo') ?? []);
+            $equiposReintentables = $this->equipoModel->listarEquiposReintentables($organismoIdsReintento);
+            $idsReintentables = array_map(static fn(array $item): int => (int) $item['id'], $equiposReintentables);
+            if ($equipoExistenteId > 0 && !in_array($equipoExistenteId, $idsReintentables, true)) {
+                $_SESSION['equipo_error'] = 'El equipo seleccionado ya no puede reutilizarse o está fuera de tu ámbito.';
+                header('Location: index.php?page=equipos&action=create');
+                exit;
+            }
+
             $_SESSION['equipo_old'] = [
+                'equipo_existente_id' => $equipoExistenteId,
                 'nombre' => $nombre,
                 'siglas' => $siglas,
                 'observaciones' => $observaciones,
                 'liga_id' => $ligaId
             ];
 
-            if ($nombre === '' || mb_strlen($nombre) > 150 || mb_strlen($siglas) > 30) {
-                $_SESSION['equipo_error'] = 'El nombre es obligatorio (máximo 150 caracteres) y las siglas no pueden superar 30 caracteres.';
+            if (
+                ($equipoExistenteId === 0 && $nombre === '')
+                || mb_strlen($nombre) > 150
+                || mb_strlen($siglas) > 30
+            ) {
+                $_SESSION['equipo_error'] = 'Para un equipo nuevo, el nombre es obligatorio (máximo 150 caracteres); las siglas no pueden superar 30 caracteres.';
                 header('Location: index.php?page=equipos&action=create');
                 exit;
             }
@@ -1151,7 +1174,7 @@
             $nombreEscudo = null;
             $rutaEscudo = null;
 
-            if ($archivo && ($archivo['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            if ($equipoExistenteId === 0 && $archivo && ($archivo['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
                 if (($archivo['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || ($archivo['size'] ?? 0) > 2 * 1024 * 1024) {
                     $_SESSION['equipo_error'] = 'El escudo debe recibirse correctamente y no superar 2 MB.';
                     header('Location: index.php?page=equipos&action=create');
@@ -1186,20 +1209,24 @@
             try {
                 $this->db->beginTransaction();
 
-                $equipoId = $this->equipoModel->crearEntidad([
-                    'nombre' => $nombre,
-                    'siglas' => $siglas,
-                    'observaciones' => $observaciones,
-                    'escudo' => $nombreEscudo,
-                    'liga_id' => $esSolicitud ? null : $ligaId
-                ]);
+                $equipoId = $equipoExistenteId > 0
+                    ? $equipoExistenteId
+                    : $this->equipoModel->crearEntidad([
+                        'nombre' => $nombre,
+                        'siglas' => $siglas,
+                        'observaciones' => $observaciones,
+                        'escudo' => $nombreEscudo,
+                        'liga_id' => $esSolicitud ? null : $ligaId
+                    ]);
 
                 if ($esSolicitud) {
-                    $solicitudId = $this->equipoModel->crearSolicitudAlta(
+                    $this->equipoModel->crearSolicitudAlta(
                         $equipoId,
                         (int) $ligaTemporada['liga_temporada_id'],
                         $organismoId,
-                        (int) Auth::id()
+                        (int) Auth::id(),
+                        $equipoExistenteId > 0,
+                        $rol === 'ADMIN'
                     );
                     $mensaje = 'El equipo se registró como solicitud. La liga recibirá un aviso y deberá aprobarlo para asignarse como propietaria.';
                 } else {
