@@ -150,7 +150,7 @@ class Temporada
         $this->pdo->beginTransaction();
         try {
             $temporada = $this->pdo->prepare("
-                SELECT t.organismo_id, t.temporada, t.estado
+                SELECT t.organismo_id, t.temporada, t.estado, t.es_actual
                 FROM tb_temporadas t
                 WHERE t.id = :temporada_id
                   AND t.ambito_tipo = 'organismo'
