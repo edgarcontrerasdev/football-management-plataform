@@ -509,6 +509,11 @@ class Equipo{
               AND s.estado = 'rechazada'
               AND NOT EXISTS (
                   SELECT 1
+                  FROM tb_liga_equipos historial
+                  WHERE historial.equipo_id = e.id
+              )
+              AND NOT EXISTS (
+                  SELECT 1
                   FROM tb_solicitudes_alta_equipos pendiente
                   WHERE pendiente.equipo_id = e.id
                     AND pendiente.estado = 'pendiente'
