@@ -129,7 +129,7 @@ class TemporadasController{
                     WHERE temporada_id = :temporada_id
                       AND liga_id IN (" . implode(',', $marks) . ")
                       AND (
-                          estado IN ('activo', 'pendiente')
+                          estado IN ('activo', 'pendiente', 'rechazado')
                           OR (estado = 'revocado' AND fecha_alta IS NOT NULL)
                       )
                     LIMIT 1
