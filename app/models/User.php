@@ -351,11 +351,14 @@ class User
         if ($organismoId && !empty($data['organismo_scope'])) {
             $asignaciones[] = ['organismo', $organismoId, $organismoId];
         }
-        if (!empty($data['liga_id'])) {
-            $asignaciones[] = ['liga', (int) $data['liga_id'], $organismoId];
-        }
+        // Una cuenta tiene un solo alcance operativo según su rol:
+        // LIGA administra la liga; EQUIPO administra únicamente su equipo.
+        // La liga propietaria de un equipo se conserva como contexto, no como
+        // un segundo permiso que el usuario pueda aceptar por separado.
         if (!empty($data['equipo_id'])) {
             $asignaciones[] = ['equipo', (int) $data['equipo_id'], $organismoId];
+        } elseif (!empty($data['liga_id'])) {
+            $asignaciones[] = ['liga', (int) $data['liga_id'], $organismoId];
         }
 
         foreach ($asignaciones as [$tipo, $entidadId, $orgId]) {
