@@ -13,6 +13,7 @@ $temporadasVinculadas = $temporadasVinculadas ?? [];
 
 <?php if ($temporadasDisponibles): ?>
     <form method="POST" action="index.php?page=ligas&action=vincularTemporada" class="card card-body border mb-4">
+        <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
         <input type="hidden" name="liga_id" value="<?= (int) $liga['id'] ?>">
         <label for="temporada_id" class="form-label fw-semibold">Vincular una temporada disponible</label>
         <div class="d-flex flex-wrap gap-2">
@@ -73,6 +74,7 @@ $temporadasVinculadas = $temporadasVinculadas ?? [];
                                     <div class="d-flex flex-wrap gap-1">
                                         <?php if ($puedeAprobarVinculacion): ?>
                                             <form method="POST" action="index.php?page=ligas&action=resolverVinculacionTemporada">
+        <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
                                                 <input type="hidden" name="liga_id" value="<?= (int) $liga['id'] ?>">
                                                 <input type="hidden" name="liga_temporada_id" value="<?= (int) $item['liga_temporada_id'] ?>">
                                                 <input type="hidden" name="decision" value="aprobar">
@@ -82,6 +84,7 @@ $temporadasVinculadas = $temporadasVinculadas ?? [];
                                             <span class="small text-warning align-self-center">Solicitud histórica o ámbito inactivo: solo puede rechazarse.</span>
                                         <?php endif; ?>
                                         <form method="POST" action="index.php?page=ligas&action=resolverVinculacionTemporada">
+        <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
                                             <input type="hidden" name="liga_id" value="<?= (int) $liga['id'] ?>">
                                             <input type="hidden" name="liga_temporada_id" value="<?= (int) $item['liga_temporada_id'] ?>">
                                             <input type="hidden" name="decision" value="rechazar">
