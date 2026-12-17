@@ -580,8 +580,16 @@ final class AfiliacionesController
             $this->json(['success' => true, 'resultados' => $resultados]);
         } catch (InvalidArgumentException $e) {
             $this->json(['success' => false, 'message' => $e->getMessage()], 422);
+        } catch (PDOException $e) {
+            error_log('AfiliacionesController::buscar: ' . $e->getMessage());
+            $this->json(['success' => false, 'message' => 'No fue posible completar la búsqueda.'], 500);
         } catch (RuntimeException $e) {
-            $this->json(['success' => false, 'message' => $e->getMessage()], 503);
+            if (strpos($e->getMessage(), 'Configura AFEC_IDENTIFIER_ENCRYPTION_KEY') === 0) {
+                $this->json(['success' => false, 'message' => $e->getMessage()], 503);
+                return;
+            }
+            error_log('AfiliacionesController::buscar: ' . $e->getMessage());
+            $this->json(['success' => false, 'message' => 'No fue posible completar la búsqueda.'], 500);
         } catch (Throwable $e) {
             error_log('AfiliacionesController::buscar: ' . $e->getMessage());
             $this->json(['success' => false, 'message' => 'No fue posible completar la búsqueda.'], 500);
@@ -1361,11 +1369,16 @@ final class AfiliacionesController
             ], 201);
         } catch (InvalidArgumentException $e) {
             $this->json(['success' => false, 'message' => $e->getMessage()], 422);
-        } catch (RuntimeException $e) {
-            $this->json(['success' => false, 'message' => $e->getMessage()], 503);
         } catch (PDOException $e) {
             if ($e->getCode() === '23000') {
                 $this->json(['success' => false, 'message' => 'El identificador ya fue registrado por otro usuario. Busca a la persona antes de intentar nuevamente.'], 409);
+                return;
+            }
+            error_log('AfiliacionesController::crear: ' . $e->getMessage());
+            $this->json(['success' => false, 'message' => 'No fue posible crear la ficha.'], 500);
+        } catch (RuntimeException $e) {
+            if (strpos($e->getMessage(), 'Configura AFEC_IDENTIFIER_ENCRYPTION_KEY') === 0) {
+                $this->json(['success' => false, 'message' => $e->getMessage()], 503);
                 return;
             }
             error_log('AfiliacionesController::crear: ' . $e->getMessage());
