@@ -48,6 +48,10 @@ class TemporadasController{
                 SELECT lt.temporada_id
                 FROM tb_liga_temporadas lt
                 WHERE lt.liga_id IN (" . implode(',', $holders) . ")
+                  AND (
+                      lt.estado IN ('activo', 'pendiente', 'rechazado')
+                      OR (lt.estado = 'revocado' AND lt.fecha_alta IS NOT NULL)
+                  )
             )";
         }
 
