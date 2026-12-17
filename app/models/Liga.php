@@ -923,12 +923,15 @@ class Liga
             if (
                 !$equipoRegistro
                 || ($estadoInicial === 'activo' && (int) $equipoRegistro['liga_id'] !== $ligaId)
-                || ($estadoInicial === 'pendiente' && empty($equipoRegistro['liga_id']))
+                || ($estadoInicial === 'pendiente' && (
+                    empty($equipoRegistro['liga_id'])
+                    || (int) $equipoRegistro['liga_id'] === $ligaId
+                ))
             ) {
                 throw new InvalidArgumentException(
                     $estadoInicial === 'activo'
                         ? 'La liga solo puede inscribir directamente equipos de su propiedad.'
-                        : 'La participación externa requiere un equipo con liga titular que pueda otorgar su consentimiento.'
+                        : 'La participación externa requiere un equipo perteneciente a otra liga que pueda otorgar su consentimiento.'
                 );
             }
 
