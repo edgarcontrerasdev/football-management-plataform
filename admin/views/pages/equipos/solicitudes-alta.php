@@ -25,7 +25,9 @@ $estados = [
                     && ($solicitud['liga_estado'] ?? '') === 'activo'
                     && ($solicitud['liga_temporada_estado'] ?? '') === 'activo'
                     && ($solicitud['temporada_estado'] ?? '') === 'activa'
-                    && (int) ($solicitud['es_actual'] ?? 0) === 1;
+                    && (int) ($solicitud['es_actual'] ?? 0) === 1
+                    && ($solicitud['equipo_liga_id'] ?? null) === null
+                    && (int) ($solicitud['tiene_historial_participaciones'] ?? 0) === 0;
                 $escudo = !empty($solicitud['escudo'])
                     ? ASSETS . '/img/equipos/' . rawurlencode($solicitud['escudo'])
                     : ASSETS . '/img/equipos/default.png';
