@@ -85,8 +85,10 @@
                                                         <button type="submit" class="btn btn-sm btn-success">Autorizar</button>
                                                     </form>
                                                 <?php endif; ?>
-                                                <?php if ($estadoParticipacion !== 'activo' && !$puedeAprobarLiga): ?>
-                                                    <span class="small text-warning align-self-center">La liga o la temporada no está vigente para autorizar; solo puedes rechazar una solicitud pendiente.</span>
+                                                <?php if ($estadoParticipacion === 'pendiente' && !$puedeAprobarLiga): ?>
+                                                    <span class="small text-warning align-self-center">La liga o la temporada no está vigente para autorizar; solo puedes rechazar esta solicitud pendiente.</span>
+                                                <?php elseif ($estadoParticipacion === 'no_vinculada' && !$temporadaPermiteAutorizarLiga): ?>
+                                                    <span class="small text-muted align-self-center">La temporada no admite nuevas solicitudes de participación.</span>
                                                 <?php endif; ?>
                                                 <?php if (
                                                     $estadoParticipacion === 'pendiente'
