@@ -5,12 +5,24 @@ require_once __DIR__ . '/../services/AfiliadoIdentificadorService.php';
 class Afiliado
 {
     private PDO $pdo;
-    private AfiliadoIdentificadorService $identificadores;
+    private ?AfiliadoIdentificadorService $identificadores = null;
 
     public function __construct(PDO $pdo)
     {
         $this->pdo = $pdo;
-        $this->identificadores = new AfiliadoIdentificadorService();
+    }
+
+    /**
+     * Las claves solo son necesarias para operaciones CURP/NUI.
+     * La consulta de plantillas e historiales debe seguir disponible si aún
+     * no se configuraron los secretos del entorno.
+     */
+    private function identificadores(): AfiliadoIdentificadorService
+    {
+        if ($this->identificadores === null) {
+            $this->identificadores = new AfiliadoIdentificadorService();
+        }
+        return $this->identificadores;
     }
 
     /**
@@ -39,7 +51,7 @@ class Afiliado
             return null;
         }
 
-        $hash = $this->identificadores->huella($tipo, $valor);
+        $hash = $this->identificadores()->huella($tipo, $valor);
         $stmt = $this->pdo->prepare("
             SELECT a.id, a.nombres, a.apellido_paterno, a.apellido_materno,
                    a.estado, i.tipo, i.mascara AS identificador_mascara
@@ -169,9 +181,9 @@ class Afiliado
                 $insertar->execute([
                     ':afiliado_id' => $afiliadoId,
                     ':tipo' => $tipo,
-                    ':hash' => $this->identificadores->huella($tipo, $valor),
-                    ':cifrado' => $this->identificadores->cifrar($tipo, $valor),
-                    ':mascara' => $this->identificadores->mascara($tipo, $valor)
+                    ':hash' => $this->identificadores()->huella($tipo, $valor),
+                    ':cifrado' => $this->identificadores()->cifrar($tipo, $valor),
+                    ':mascara' => $this->identificadores()->mascara($tipo, $valor)
                 ]);
             }
 
