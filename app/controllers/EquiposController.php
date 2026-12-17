@@ -247,8 +247,10 @@
                 SELECT lt.id AS liga_temporada_id, t.id AS temporada_id,
                        t.temporada, t.fecha_inicio, t.fecha_fin
                 FROM tb_liga_temporadas lt
+                INNER JOIN tb_ligas l ON l.id = lt.liga_id
                 INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
                 WHERE lt.liga_id = :liga_id
+                  AND l.estado = 'activo'
                   AND lt.estado = 'activo'
                   AND t.estado = 'activa'
                   AND t.es_actual = 1
@@ -264,8 +266,10 @@
             $stmt = $this->db->prepare("
                 SELECT t.id
                 FROM tb_liga_temporadas lt
+                INNER JOIN tb_ligas l ON l.id = lt.liga_id
                 INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
                 WHERE lt.liga_id = :liga_id
+                  AND l.estado = 'activo'
                   AND lt.estado = 'activo'
                   AND t.estado = 'activa'
                   AND t.es_actual = 1
@@ -1259,9 +1263,11 @@
                     $vigencia = $this->db->prepare("
                         SELECT lt.id
                         FROM tb_liga_temporadas lt
+                        INNER JOIN tb_ligas l ON l.id = lt.liga_id
                         INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
                         WHERE lt.id = :liga_temporada_id
                           AND lt.liga_id = :liga_id
+                          AND l.estado = 'activo'
                           AND lt.estado = 'activo'
                           AND t.estado = 'activa'
                           AND t.es_actual = 1
