@@ -88,6 +88,30 @@ WHERE s.TABLE_SCHEMA = DATABASE()
 GROUP BY s.TABLE_NAME, s.INDEX_NAME, s.NON_UNIQUE
 ORDER BY s.TABLE_NAME, s.INDEX_NAME;
 
+-- A7. Detectar columnas de migraciones que no son idempotentes.
+-- Si alguna ya existe antes de ejecutar su migración, detenerse y revisar
+-- qué parte del cambio fue aplicada previamente.
+SELECT c.TABLE_NAME, c.COLUMN_NAME, c.COLUMN_TYPE
+FROM information_schema.COLUMNS c
+WHERE c.TABLE_SCHEMA = DATABASE()
+  AND (
+      (c.TABLE_NAME = 'tb_equipos' AND c.COLUMN_NAME = 'liga_id')
+      OR (c.TABLE_NAME = 'tb_temporadas' AND c.COLUMN_NAME IN (
+          'ambito_tipo', 'organismo_id', 'liga_propietaria_id',
+          'propietario_id', 'temporada_nombre_vigente',
+          'usuario_solicitante_id', 'usuario_respuesta_id',
+          'fecha_respuesta', 'motivo_respuesta'
+      ))
+      OR (c.TABLE_NAME = 'tb_liga_equipos' AND c.COLUMN_NAME IN (
+          'usuario_solicitante_id', 'usuario_respuesta_id', 'fecha_respuesta'
+      ))
+      OR (c.TABLE_NAME = 'tb_usuario_alcances' AND c.COLUMN_NAME IN (
+          'usuario_asignador_id', 'usuario_respuesta_id',
+          'fecha_respuesta', 'motivo_respuesta'
+      ))
+  )
+ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION;
+
 -- ============================================================================
 -- B. VALIDACIONES DESPUES DE LAS MIGRACIONES DE GOBERNANZA
 -- ============================================================================
