@@ -70,7 +70,7 @@ $estados = [
                                             </button>
                                         </form>
                                     <?php else: ?>
-                                        <div class="alert alert-warning py-2 mb-0">La liga o la temporada ya no está vigente. Esta solicitud solo puede rechazarse; no se modificará el historial.</div>
+                                        <div class="alert alert-warning py-2 mb-0">La liga, la temporada o la titularidad histórica del equipo no permite aprobar. Esta solicitud solo puede rechazarse; no se modificará el historial.</div>
                                     <?php endif; ?>
                                     <form method="POST" action="index.php?page=equipos&action=resolverSolicitudAltaEquipo" class="d-flex flex-wrap gap-2">
                                         <input type="hidden" name="_csrf_token" value="<?= $escape(Auth::csrfToken()) ?>">
