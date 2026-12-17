@@ -1283,6 +1283,7 @@ class Liga
                 && (
                     $registro['estado_liga'] !== 'activo'
                     || !in_array($registro['estado_temporada'], ['borrador', 'planeada', 'activa'], true)
+                    || ($registro['estado_temporada'] === 'activa' && (int) ($registro['es_actual'] ?? 0) !== 1)
                 )
             ) {
                 $this->pdo->rollBack();
@@ -1347,7 +1348,7 @@ class Liga
                 throw new InvalidArgumentException('La liga debe estar activa para solicitar una vinculación de temporada.');
             }
             $temporada = $this->pdo->prepare("
-                SELECT temporada, estado
+                SELECT temporada, estado, es_actual
                 FROM tb_temporadas
                 WHERE id = :id
                 FOR UPDATE
@@ -1358,7 +1359,10 @@ class Liga
             if (!$ligaNombre || !$datosTemporada) {
                 throw new InvalidArgumentException('La liga o temporada no existe.');
             }
-            if (!in_array($datosTemporada['estado'], ['borrador', 'planeada', 'activa'], true)) {
+            if (
+                !in_array($datosTemporada['estado'], ['borrador', 'planeada', 'activa'], true)
+                || ($datosTemporada['estado'] === 'activa' && (int) $datosTemporada['es_actual'] !== 1)
+            ) {
                 throw new InvalidArgumentException('La temporada no está disponible para recibir solicitudes de vinculación.');
             }
 
