@@ -514,7 +514,7 @@
                 $filtrosToolbox[] = [
                     'type' => 'select',
                     'name' => 'organismo_id',
-                    'label' => 'Selecciona un organismo',
+                    'label' => 'Selecciona un organismo o ligas independientes',
                     'options' => $organismosDisponibles,
                     'dynamic_options_url' => BASE_URL . '/admin/index.php?page=equipos&action=ligasPorOrganismo',
                     'target_select' => 'liga_id'
