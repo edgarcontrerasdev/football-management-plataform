@@ -211,7 +211,7 @@ $h = static fn($v) => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8')
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body p-4">
                     <h5 class="mb-1">Buscar jugador</h5>
-                    <p class="text-muted small">Consulta por CURP, NUI o nombre antes de crear una ficha nueva.</p>
+                    <p class="text-muted small">Consulta por CURP, NUI o nombre antes de crear una ficha nueva. La búsqueda exacta reutiliza fichas registradas en otras ligas; solo se muestra el historial de tu ámbito.</p>
                     <form id="afiliacion-buscar" class="mb-3">
                         <label class="form-label" for="af-tipo">Tipo de búsqueda</label>
                         <select class="form-select mb-2" id="af-tipo">
