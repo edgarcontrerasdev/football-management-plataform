@@ -170,6 +170,7 @@ class Temporada
                   AND lo.es_gestor = 1
                   AND lo.estado = 'activo'
                 LIMIT 1
+                FOR UPDATE
             ");
             $liga->execute([
                 ':liga_id' => $ligaId,
