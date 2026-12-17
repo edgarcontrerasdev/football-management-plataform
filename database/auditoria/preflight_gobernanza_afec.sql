@@ -55,6 +55,39 @@ WHERE TABLE_SCHEMA = DATABASE()
   AND TABLE_NAME = 'tb_temporadas'
   AND INDEX_NAME = 'uq_temporadas_nombre';
 
+-- A5. Detectar tablas creadas manualmente antes de ejecutar migraciones.
+-- CREATE TABLE IF NOT EXISTS no corrige una estructura previa.
+SELECT TABLE_NAME, ENGINE
+FROM information_schema.TABLES
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME IN (
+      'tb_autorizaciones_afiliacion_equipo',
+      'tb_afiliado_identificadores'
+  )
+ORDER BY TABLE_NAME;
+
+-- A6. Si alguna tabla anterior existe, revisar columnas e índices antes
+-- de continuar. Comparar estos resultados con los archivos de migración.
+SELECT c.TABLE_NAME, c.COLUMN_NAME, c.COLUMN_TYPE, c.IS_NULLABLE
+FROM information_schema.COLUMNS c
+WHERE c.TABLE_SCHEMA = DATABASE()
+  AND c.TABLE_NAME IN (
+      'tb_autorizaciones_afiliacion_equipo',
+      'tb_afiliado_identificadores'
+  )
+ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION;
+
+SELECT s.TABLE_NAME, s.INDEX_NAME, s.NON_UNIQUE,
+       GROUP_CONCAT(s.COLUMN_NAME ORDER BY s.SEQ_IN_INDEX) AS columnas
+FROM information_schema.STATISTICS s
+WHERE s.TABLE_SCHEMA = DATABASE()
+  AND s.TABLE_NAME IN (
+      'tb_autorizaciones_afiliacion_equipo',
+      'tb_afiliado_identificadores'
+  )
+GROUP BY s.TABLE_NAME, s.INDEX_NAME, s.NON_UNIQUE
+ORDER BY s.TABLE_NAME, s.INDEX_NAME;
+
 -- ============================================================================
 -- B. VALIDACIONES DESPUES DE LAS MIGRACIONES DE GOBERNANZA
 -- ============================================================================
