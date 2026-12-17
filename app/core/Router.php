@@ -45,20 +45,20 @@ class Router
 
         'clubes' => [
             'controller' => 'ClubesController',
-            'permission' => null,
+            'permission' => 'clubes.ver',
             'roles' => ['ADMIN', 'SUPERVISOR']
         ],
 
         'organismos' => [
             'controller' => 'OrganismosController',
-            'permission' => null,
+            'permission' => 'organismos.ver',
             'roles' => ['ADMIN', 'ORGANISMO', 'SUPERVISOR']
         ],
 
 
         'users' => [
             'controller' => 'UsersController',
-            'permission' => null,
+            'permission' => 'usuarios.ver',
             'roles' => ['ADMIN', 'ORGANISMO']
         ],
 
@@ -70,7 +70,7 @@ class Router
 
         'afiliaciones' => [
             'controller' => 'AfiliacionesController',
-            'permission' => null,
+            'permission' => 'afiliaciones.ver',
             'roles' => ['ORGANISMO', 'LIGA', 'EQUIPO']
         ],
 
