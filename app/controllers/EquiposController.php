@@ -297,7 +297,10 @@
                 FROM tb_organismos
                 ORDER BY nombre ASC
             ");
-            return $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+            $organismos = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+            // ADMIN también debe poder consultar equipos de ligas independientes.
+            $organismos[-1] = 'Ligas independientes';
+            return $organismos;
         }
 
         /**
@@ -317,21 +320,35 @@
             }
 
             $organismoId = (int) ($_GET['organismo_id'] ?? 0);
-            if ($organismoId <= 0) {
+            if ($organismoId === -1) {
+                $stmt = $this->db->query("
+                    SELECT l.id, l.nombre
+                    FROM tb_ligas l
+                    WHERE l.estado = 'activo'
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM tb_liga_organismos lo
+                          WHERE lo.liga_id = l.id
+                            AND lo.estado = 'activo'
+                            AND lo.es_gestor = 1
+                      )
+                    ORDER BY l.nombre ASC
+                ");
+            } elseif ($organismoId > 0) {
+                $stmt = $this->db->prepare("
+                    SELECT DISTINCT l.id, l.nombre
+                    FROM tb_ligas l
+                    INNER JOIN tb_liga_organismos lo ON lo.liga_id = l.id
+                    WHERE lo.organismo_id = :organismo_id
+                      AND lo.estado = 'activo'
+                      AND lo.es_gestor = 1
+                    ORDER BY l.nombre ASC
+                ");
+                $stmt->execute([':organismo_id' => $organismoId]);
+            } else {
                 echo json_encode(['success' => true, 'options' => []]);
                 return;
             }
-
-            $stmt = $this->db->prepare("
-                SELECT DISTINCT l.id, l.nombre
-                FROM tb_ligas l
-                INNER JOIN tb_liga_organismos lo ON lo.liga_id = l.id
-                WHERE lo.organismo_id = :organismo_id
-                  AND lo.estado = 'activo'
-                  AND lo.es_gestor = 1
-                ORDER BY l.nombre ASC
-            ");
-            $stmt->execute([':organismo_id' => $organismoId]);
 
             echo json_encode([
                 'success' => true,
@@ -344,7 +361,23 @@
             $rol = Auth::role();
 
             if ($rol === 'ADMIN') {
-                // Las ligas solo se consultan después de elegir un organismo.
+                // El selector contempla organismos y ligas independientes.
+                if ($organismoId === -1) {
+                    $stmt = $this->db->query("
+                        SELECT l.id, l.nombre
+                        FROM tb_ligas l
+                        WHERE l.estado = 'activo'
+                          AND NOT EXISTS (
+                              SELECT 1
+                              FROM tb_liga_organismos lo
+                              WHERE lo.liga_id = l.id
+                                AND lo.estado = 'activo'
+                                AND lo.es_gestor = 1
+                          )
+                        ORDER BY l.nombre ASC
+                    ");
+                    return $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+                }
                 if (!$organismoId || $organismoId <= 0) {
                     return [];
                 }
