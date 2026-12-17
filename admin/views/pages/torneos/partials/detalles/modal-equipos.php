@@ -67,6 +67,7 @@
             </div>
 
             <form id="formEquipos" method="POST">
+                <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
                 <div class="row" id="contenedorEquipos">
                 
                 <?php 
