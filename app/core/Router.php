@@ -340,7 +340,6 @@ class Router
 
        if (
             $route['permission'] !== null
-            && !($this->rol === 'ORGANISMO' && in_array($this->page, ['ligas', 'equipos', 'torneos', 'temporadas'], true))
             && !$this->authorization->hasPermission($route['permission'])
         ) 
         {
