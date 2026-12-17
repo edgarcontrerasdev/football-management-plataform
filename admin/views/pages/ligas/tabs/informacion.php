@@ -75,7 +75,8 @@ $ligaIndependiente = empty($liga['organismos']);
                 <p class="text-muted">El estado se administra según la autoridad responsable de la liga.</p>
                 <?php if ($rolActual === 'ORGANISMO' || ($rolActual === 'LIGA' && $ligaIndependiente)): ?>
                     <form method="POST"
-                          action="index.php?page=ligas&amp;action=cambiarEstado&amp;id=<?= (int) $liga['id'] ?>"
+                          action="index.php?page=ligas&amp;action=cambiarEstado&amp;id=<?= (int) $liga['id'] ?>
+<input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">"
                           class="d-flex flex-wrap align-items-center gap-2"
                           onsubmit="return window.Swal ? (event.preventDefault(), Swal.fire({title: '¿Confirmar cambio de estado?', text: 'El estado de la liga cambiará y esto puede afectar su operación.', icon: 'warning', showCancelButton: true, confirmButtonText: 'Sí, cambiar estado', cancelButtonText: 'Cancelar', reverseButtons: true, focusCancel: true}).then(result => { if (result.isConfirmed) event.target.submit(); }), false) : confirm('¿Confirmas cambiar el estado de esta liga?')">
                         <label class="visually-hidden" for="estadoLiga">Nuevo estado</label>
