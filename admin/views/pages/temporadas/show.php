@@ -86,9 +86,12 @@
                                                     </form>
                                                 <?php endif; ?>
                                                 <?php if ($estadoParticipacion !== 'activo' && !$puedeAprobarLiga): ?>
-                                                    <span class="small text-warning align-self-center">La liga o la temporada no está vigente para autorizar; solo puedes rechazar la solicitud pendiente.</span>
+                                                    <span class="small text-warning align-self-center">La liga o la temporada no está vigente para autorizar; solo puedes rechazar una solicitud pendiente.</span>
                                                 <?php endif; ?>
-                                                <?php if (in_array($estadoParticipacion, ['no_vinculada', 'pendiente'], true)): ?>
+                                                <?php if (
+                                                    $estadoParticipacion === 'pendiente'
+                                                    || ($estadoParticipacion === 'no_vinculada' && $temporadaPermiteAutorizarLiga)
+                                                ): ?>
                                                     <form method="POST" action="index.php?page=temporadas&action=resolverParticipacionLiga">
 <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
                                                         <input type="hidden" name="temporada_id" value="<?= (int) $temporada['id'] ?>">
@@ -97,7 +100,7 @@
                                                         <button type="submit" class="btn btn-sm btn-outline-danger">Rechazar</button>
                                                     </form>
                                                 <?php endif; ?>
-                                                <?php if ($estadoParticipacion === 'activo'): ?>
+                                                <?php if ($estadoParticipacion === 'activo' && $temporadaPermiteAutorizarLiga): ?>
                                                     <form method="POST" action="index.php?page=temporadas&action=resolverParticipacionLiga"
                                                           onsubmit="return confirm('¿Retirar la autorización de esta liga? Se conservará el historial de equipos y participaciones.');">
 <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
@@ -106,6 +109,8 @@
                                                         <input type="hidden" name="decision" value="retirar">
                                                         <button type="submit" class="btn btn-sm btn-outline-danger">Retirar autorización</button>
                                                     </form>
+                                                <?php elseif ($estadoParticipacion === 'activo' && !$temporadaPermiteAutorizarLiga): ?>
+                                                    <span class="small text-muted align-self-center">Participación histórica: no admite cambios.</span>
                                                 <?php endif; ?>
                                             </div>
                                             <?php else: ?>
