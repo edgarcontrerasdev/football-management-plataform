@@ -7,11 +7,13 @@
 */
 
 define('ROOT_PATH', dirname(__DIR__));
-define('BASE_URL', 'http://localhost/AFEC');
-define('ASSETS',BASE_URL.'/public/assets');
 
 require_once ROOT_PATH . '/app/core/Env.php';
 Env::load(ROOT_PATH . '/.env');
+
+$baseUrl = getenv('AFEC_BASE_URL') ?: 'http://localhost/AFEC';
+define('BASE_URL', rtrim($baseUrl, '/'));
+define('ASSETS', BASE_URL . '/public/assets');
 
 
 /*
