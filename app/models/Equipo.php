@@ -964,6 +964,13 @@ class Equipo{
                 SELECT le.estado_participacion, lt.liga_id, lt.temporada_id,
                        lt.estado AS estado_vinculo, l.estado AS estado_liga,
                        t.estado AS estado_temporada, t.es_actual,
+                       CASE WHEN EXISTS (
+                           SELECT 1
+                           FROM tb_liga_organismos lo
+                           WHERE lo.liga_id = l.id
+                             AND lo.estado = 'activo'
+                             AND lo.es_gestor = 1
+                       ) THEN 1 ELSE 0 END AS liga_con_gestor_activo,
                        e.nombre AS equipo, l.nombre AS liga, t.temporada
                 FROM tb_liga_equipos le
                 INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
@@ -990,6 +997,7 @@ class Equipo{
                 && (
                     $registro['estado_vinculo'] !== 'activo'
                     || $registro['estado_liga'] !== 'activo'
+                    || (int) ($registro['liga_con_gestor_activo'] ?? 0) !== 1
                     || $registro['estado_temporada'] !== 'activa'
                     || (int) $registro['es_actual'] !== 1
                 )
