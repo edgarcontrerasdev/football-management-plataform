@@ -98,8 +98,43 @@ class TemporadasController{
 
         $rol = $user['rol_clave'] ?? '';
         if (($temporada['ambito_tipo'] ?? '') === 'organismo' && !empty($temporada['organismo_id'])) {
-            return in_array($rol, ['ORGANISMO', 'SUPERVISOR'], true)
-                && $this->authorization->hasScope('organismo', (int) $temporada['organismo_id']);
+            if (
+                in_array($rol, ['ORGANISMO', 'SUPERVISOR'], true)
+                && $this->authorization->hasScope('organismo', (int) $temporada['organismo_id'])
+            ) {
+                return true;
+            }
+
+            // Una liga puede consultar la temporada común cuando está vinculada
+            // a ella; revocar el vínculo no borra el acceso a su historial previo.
+            if (in_array($rol, ['LIGA', 'SUPERVISOR'], true)) {
+                $ligaIds = $this->authorization->getScopedEntityIds('liga') ?? [];
+                if (!$ligaIds) {
+                    return false;
+                }
+                $marks = [];
+                $params = [':temporada_id' => (int) $temporada['id']];
+                foreach (array_values($ligaIds) as $i => $ligaId) {
+                    $key = ':liga_' . $i;
+                    $marks[] = $key;
+                    $params[$key] = (int) $ligaId;
+                }
+                $stmt = $this->db->prepare("
+                    SELECT 1
+                    FROM tb_liga_temporadas
+                    WHERE temporada_id = :temporada_id
+                      AND liga_id IN (" . implode(',', $marks) . ")
+                      AND (
+                          estado IN ('activo', 'pendiente')
+                          OR (estado = 'revocado' AND fecha_alta IS NOT NULL)
+                      )
+                    LIMIT 1
+                ");
+                $stmt->execute($params);
+                return (bool) $stmt->fetchColumn();
+            }
+
+            return false;
         }
         if (($temporada['ambito_tipo'] ?? '') === 'liga' && !empty($temporada['liga_propietaria_id'])) {
             return in_array($rol, ['LIGA', 'SUPERVISOR'], true)
