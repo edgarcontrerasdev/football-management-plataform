@@ -84,7 +84,7 @@ Un usuario no debe obtener acceso a una entidad solo porque alguien haya escrito
 
 ## Hallazgos y estado de implementación en la rama feature
 
-1. `tb_usuarios` conserva un solo `rol_id`; aunque `tb_usuario_alcances` admite varias filas, la interfaz y el flujo actual reemplazan la asignación anterior y mantienen un solo alcance activo por cuenta. El rol de acceso sigue siendo único para no romper sesiones y controladores existentes.
+1. `tb_usuarios` conserva un solo `rol_id`. Una cuenta tiene un rol principal y una designación operativa; EQUIPO recibe dos alcances coordinados (liga y equipo), y el enrutador exige el alcance de equipo aceptado antes de conceder acceso operativo. No se admite todavía administrar varios equipos o roles desde una misma cuenta.
 2. `Auth` guarda un solo rol en sesión y `AuthorizationService` resuelve permisos usando ese rol y los alcances activos.
 3. Las altas y cambios de alcance desde `UsersController` ahora crean propuestas pendientes, registran al usuario que las propone y generan comunicaciones dirigidas al usuario designado. La persona debe aceptar o rechazar desde `Mis asignaciones`. Un alcance pendiente no concede acceso; el enrutador exige el tipo de alcance operativo correspondiente al rol (organismo, liga o equipo) antes de permitir el acceso al módulo.
 4. La creación del organismo continúa siendo una operación ADMIN. Su responsable se asigna desde el acceso directo `Asignar responsable` en el detalle del organismo, usando el flujo de aceptación de usuarios. El organismo no obtiene administrador efectivo hasta que la asignación sea aceptada.
@@ -97,6 +97,9 @@ Un usuario no debe obtener acceso a una entidad solo porque alguien haya escrito
 11. La matriz de permisos base se incorpora mediante `20261216_matriz_permisos_base.sql`. Los permisos no sustituyen la validación del ámbito institucional.
 12. EQUIPO puede iniciar directamente una solicitud de preafiliación. LIGA u ORGANISMO también pueden iniciarla, pero requieren consentimiento del equipo titular. Cuando el equipo o el responsable institucional autoriza el inicio, se crea una afiliación inactiva/en trámite; LIGA u ORGANISMO realiza una revisión final y puede activarla oficialmente o rechazarla. Cada decisión conserva historial y genera avisos. La carga y validación digital de documentos todavía no está integrada: antes de activar, el responsable debe comprobar los requisitos fuera del flujo documental automatizado.
 13. ADMIN puede proponer temporadas para un organismo o una liga independiente. La propuesta queda en `pendiente_autorizacion` y no puede vincularse ni activarse hasta que la acepte el responsable del ámbito. ORGANISMO y LIGA independiente conservan la creación directa de sus propias temporadas.
+14. Los torneos solo admiten cambios mientras la liga, el vínculo de temporada y la temporada actual sigan vigentes. La sincronización de participantes no retira y vuelve a inscribir equipos que permanecen seleccionados; cada inscripción, retiro y reincorporación queda en `tb_torneo_equipo_historial`.
+15. Sigue pendiente una acción de interfaz para reenviar a otra liga una solicitud de alta de equipo rechazada usando la misma identidad del equipo. El modelo permite crear una nueva solicitud para el mismo equipo cuando no existe otra pendiente, pero todavía no se expone el reintento desde la pantalla.
+16. La activación final de afiliaciones sigue dependiendo de la comprobación manual de documentos; la carga, vigencia y validación documental automatizada es una fase posterior.
 
 ## Criterios técnicos para los ajustes
 
