@@ -789,17 +789,16 @@ class Equipo{
                     throw new RuntimeException('El equipo ya tiene una liga propietaria asignada.');
                 }
 
-                $existente = $this->pdo->prepare("
-                    SELECT id FROM tb_liga_equipos
-                    WHERE liga_temporada_id = :liga_temporada_id AND equipo_id = :equipo_id
-                    LIMIT 1 FOR UPDATE
+                $historialParticipaciones = $this->pdo->prepare("
+                    SELECT id
+                    FROM tb_liga_equipos
+                    WHERE equipo_id = :equipo_id
+                    LIMIT 1
+                    FOR UPDATE
                 ");
-                $existente->execute([
-                    ':liga_temporada_id' => (int) $solicitud['liga_temporada_id'],
-                    ':equipo_id' => (int) $solicitud['equipo_id']
-                ]);
-                if ($existente->fetchColumn()) {
-                    throw new RuntimeException('Ya existe una participación histórica de este equipo en la temporada. Debe revisarse antes de aprobar.');
+                $historialParticipaciones->execute([':equipo_id' => (int) $solicitud['equipo_id']]);
+                if ($historialParticipaciones->fetchColumn()) {
+                    throw new RuntimeException('El equipo conserva participaciones históricas sin liga propietaria. Debe revisarse su titularidad antes de aprobar.');
                 }
 
                 $propietario = $this->pdo->prepare("
