@@ -245,6 +245,47 @@ WHERE te.estado_inscripcion = 'retirado'
   AND h.id IS NULL
 ORDER BY te.torneo_id, te.equipo_id;
 
+-- B15. Verificar estructura mínima de identificadores protegidos.
+-- La tabla pudo haberse creado manualmente antes de ejecutar la migración.
+-- Deben aparecer todas las columnas y los dos índices únicos esperados.
+SELECT c.COLUMN_NAME, c.COLUMN_TYPE, c.IS_NULLABLE
+FROM information_schema.COLUMNS c
+WHERE c.TABLE_SCHEMA = DATABASE()
+  AND c.TABLE_NAME = 'tb_afiliado_identificadores'
+  AND c.COLUMN_NAME IN ('afiliado_id', 'tipo', 'hash_busqueda', 'valor_cifrado', 'mascara')
+ORDER BY c.ORDINAL_POSITION;
+
+SELECT s.INDEX_NAME, s.NON_UNIQUE,
+       GROUP_CONCAT(s.COLUMN_NAME ORDER BY s.SEQ_IN_INDEX) AS columnas
+FROM information_schema.STATISTICS s
+WHERE s.TABLE_SCHEMA = DATABASE()
+  AND s.TABLE_NAME = 'tb_afiliado_identificadores'
+  AND s.INDEX_NAME IN ('uq_afiliado_identificador_tipo', 'uq_afiliado_identificador_hash')
+GROUP BY s.INDEX_NAME, s.NON_UNIQUE
+ORDER BY s.INDEX_NAME;
+
+-- B16. Confirmar que la unicidad de preafiliaciones contempla roles simultáneos.
+-- La secuencia esperada es liga_equipo_id, afiliado_id, rol_id, estado_pendiente.
+SELECT s.INDEX_NAME, s.NON_UNIQUE,
+       GROUP_CONCAT(s.COLUMN_NAME ORDER BY s.SEQ_IN_INDEX) AS columnas
+FROM information_schema.STATISTICS s
+WHERE s.TABLE_SCHEMA = DATABASE()
+  AND s.TABLE_NAME = 'tb_autorizaciones_afiliacion_equipo'
+  AND s.INDEX_NAME = 'uq_aut_afiliacion_pendiente'
+GROUP BY s.INDEX_NAME, s.NON_UNIQUE;
+
+-- B17. Confirmar columnas de trazabilidad de asignaciones de usuarios.
+-- Si la tabla fue migrada parcialmente o creada manualmente, comparar tipos.
+SELECT c.COLUMN_NAME, c.COLUMN_TYPE, c.IS_NULLABLE
+FROM information_schema.COLUMNS c
+WHERE c.TABLE_SCHEMA = DATABASE()
+  AND c.TABLE_NAME = 'tb_usuario_alcances'
+  AND c.COLUMN_NAME IN (
+      'usuario_asignador_id', 'usuario_respuesta_id',
+      'fecha_respuesta', 'motivo_respuesta'
+  )
+ORDER BY c.ORDINAL_POSITION;
+
 -- ============================================================================
 -- FIN. Cualquier resultado debe documentarse y resolverse antes de crear
 -- restricciones unicas adicionales o habilitar cambios sobre datos historicos.
