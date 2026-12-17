@@ -198,8 +198,10 @@ class Temporada
             }
 
             $temporadaOperable = in_array($datosTemporada['estado'], ['borrador', 'planeada', 'activa'], true);
+            $temporadaActualValida = $datosTemporada['estado'] !== 'activa'
+                || (int) ($datosTemporada['es_actual'] ?? 0) === 1;
             if (
-                ($estado === 'activo' && (!$temporadaOperable || ($datosLiga['estado_liga'] ?? '') !== 'activo'))
+                ($estado === 'activo' && (!$temporadaOperable || !$temporadaActualValida || ($datosLiga['estado_liga'] ?? '') !== 'activo'))
                 || ($estado === 'rechazado' && in_array($datosTemporada['estado'], ['pendiente_autorizacion', 'rechazada'], true))
                 || ($estado === 'rechazado' && $vinculo && $estadoAnteriorVinculo !== 'pendiente')
                 || ($estado === 'revocado' && (!$temporadaOperable || !$vinculo || $estadoAnteriorVinculo !== 'activo'))
