@@ -187,7 +187,8 @@ class UsersController
             " . ($this->isPlatformAdmin()
                 ? "LEFT JOIN tb_liga_organismos lo ON lo.liga_id = l.id AND lo.estado = 'activo' AND lo.es_gestor = 1"
                 : "INNER JOIN tb_liga_organismos lo ON lo.liga_id = l.id AND lo.estado = 'activo' AND lo.es_gestor = 1") . "
-            WHERE le.estado_participacion = 'activo'
+            WHERE e.liga_id = lt.liga_id
+              AND le.estado_participacion = 'activo'
               AND lt.estado = 'activo'
               AND t.estado = 'activa'
               AND t.es_actual = 1
