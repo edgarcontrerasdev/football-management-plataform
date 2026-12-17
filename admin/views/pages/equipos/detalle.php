@@ -179,6 +179,7 @@ $escudoRuta = ASSETS . '/img/equipos/' . rawurlencode($escudoNombre);
                                                                     && (int) ($participacion['es_actual'] ?? 0) === 1;
                                                             ?>
                                                             <form method="POST" action="index.php?page=equipo&action=resolverSolicitudParticipacion" class="d-flex flex-wrap gap-1">
+                                                                <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
                                                                 <input type="hidden" name="equipo_id" value="<?= (int) ($equipo['id'] ?? 0) ?>">
                                                                 <input type="hidden" name="liga_equipo_id" value="<?= (int) ($participacion['liga_equipo_id'] ?? 0) ?>">
                                                                 <?php if ($puedeAutorizarParticipacion): ?>
