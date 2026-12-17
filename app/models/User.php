@@ -589,50 +589,50 @@ class User
                         }
                     }
                 } elseif ($tipo === 'equipo') {
-                    $participacionStmt = $this->pdo->prepare("
-                        SELECT le.id
-                        FROM tb_liga_equipos le
-                        INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
-                        INNER JOIN tb_equipos e ON e.id = le.equipo_id
-                        INNER JOIN tb_ligas l ON l.id = lt.liga_id
-                        INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
-                        WHERE le.equipo_id = :equipo_id
-                          AND lt.liga_id = e.liga_id
+                    $equipoStmt = $this->pdo->prepare("
+                        SELECT e.id, e.liga_id
+                        FROM tb_equipos e
+                        INNER JOIN tb_ligas l ON l.id = e.liga_id
+                        WHERE e.id = :equipo_id
                           AND l.estado = 'activo'
-                          AND le.estado_participacion = 'activo'
-                          AND lt.estado = 'activo'
-                          AND t.estado = 'activa'
-                          AND t.es_actual = 1
-                          AND (
-                              (
-                                  :organismo_id_nullcheck IS NULL
-                                  AND NOT EXISTS (
-                                      SELECT 1 FROM tb_liga_organismos lo_ind
-                                      WHERE lo_ind.liga_id = lt.liga_id
-                                        AND lo_ind.estado = 'activo'
-                                        AND lo_ind.es_gestor = 1
-                                  )
-                              )
-                              OR (
-                                  :organismo_id_notnull IS NOT NULL
-                                  AND EXISTS (
-                                      SELECT 1 FROM tb_liga_organismos lo
-                                      WHERE lo.liga_id = lt.liga_id
-                                        AND lo.organismo_id = :organismo_id_vinculo
-                                        AND lo.estado = 'activo' AND lo.es_gestor = 1
-                                  )
-                              )
-                          )
-                        LIMIT 1 FOR UPDATE
+                        FOR UPDATE
                     ");
-                    $participacionStmt->execute([
-                        ':equipo_id' => $entidadId,
-                        ':organismo_id_nullcheck' => $organismoId,
-                        ':organismo_id_notnull' => $organismoId,
-                        ':organismo_id_vinculo' => $organismoId
-                    ]);
-                    if (!$participacionStmt->fetchColumn()) {
-                        throw new RuntimeException('El equipo ya no tiene una participación vigente para esta asignación.');
+                    $equipoStmt->execute([':equipo_id' => $entidadId]);
+                    $equipoRegistro = $equipoStmt->fetch(PDO::FETCH_ASSOC);
+                    if (!$equipoRegistro) {
+                        throw new RuntimeException('El equipo o su liga propietaria ya no están activos.');
+                    }
+
+                    if ($organismoId !== null) {
+                        $vinculoStmt = $this->pdo->prepare("
+                            SELECT id
+                            FROM tb_liga_organismos
+                            WHERE liga_id = :liga_id
+                              AND organismo_id = :organismo_id
+                              AND estado = 'activo' AND es_gestor = 1
+                            LIMIT 1
+                            FOR UPDATE
+                        ");
+                        $vinculoStmt->execute([
+                            ':liga_id' => (int) $equipoRegistro['liga_id'],
+                            ':organismo_id' => $organismoId
+                        ]);
+                        if (!$vinculoStmt->fetchColumn()) {
+                            throw new RuntimeException('El organismo ya no gestiona la liga propietaria de este equipo.');
+                        }
+                    } else {
+                        $vinculoStmt = $this->pdo->prepare("
+                            SELECT id
+                            FROM tb_liga_organismos
+                            WHERE liga_id = :liga_id
+                              AND estado = 'activo' AND es_gestor = 1
+                            LIMIT 1
+                            FOR UPDATE
+                        ");
+                        $vinculoStmt->execute([':liga_id' => (int) $equipoRegistro['liga_id']]);
+                        if ($vinculoStmt->fetchColumn()) {
+                            throw new RuntimeException('La liga propietaria ya tiene un organismo gestor; solicita una nueva asignación dentro de ese ámbito.');
+                        }
                     }
                 } else {
                     throw new RuntimeException('El tipo de asignación no está permitido.');
