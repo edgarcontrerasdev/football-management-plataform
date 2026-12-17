@@ -1293,6 +1293,20 @@
                         ':equipo_id' => $equipoId,
                         ':usuario_id' => (int) Auth::id()
                     ]);
+
+                    $historial = $this->db->prepare("
+                        INSERT INTO tb_liga_historial
+                            (liga_id, usuario_id, accion, campo, valor_anterior, valor_nuevo, descripcion)
+                        VALUES
+                            (:liga_id, :usuario_id, 'alta_equipo_liga', 'equipo_temporada',
+                             NULL, :valor_nuevo, 'La liga registró un equipo propio y lo incorporó directamente a la temporada activa.')
+                    ");
+                    $historial->execute([
+                        ':liga_id' => $ligaId,
+                        ':usuario_id' => (int) Auth::id(),
+                        ':valor_nuevo' => $nombre . ' / ' . $ligaTemporada['temporada']
+                    ]);
+
                     $mensaje = 'El equipo se registró y quedó incorporado a la temporada activa de tu liga.';
                 }
 
