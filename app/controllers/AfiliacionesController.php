@@ -1329,7 +1329,12 @@ final class AfiliacionesController
 
         try {
             foreach ($identificadores as $identificador) {
-                if ($this->afiliadoModel->buscarPorIdentificador($identificador['tipo'], $identificador['valor'])) {
+                if ($this->afiliadoModel->buscarPorIdentificador(
+                    $identificador['tipo'],
+                    $identificador['valor'],
+                    $this->ligasVisibles(),
+                    Auth::role() === 'EQUIPO' ? $this->equiposDelUsuario() : []
+                )) {
                     $this->json([
                         'success' => false,
                         'message' => 'El identificador ya está registrado. Busca a la persona y revisa su historial antes de continuar.'
