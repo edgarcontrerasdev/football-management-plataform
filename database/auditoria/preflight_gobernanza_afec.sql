@@ -231,6 +231,20 @@ GROUP BY ambito_tipo, propietario_id, temporada
 HAVING COUNT(*) > 1
 ORDER BY ambito_tipo, propietario_id, temporada;
 
+-- B14. Retiros de equipos de torneos que aún no tienen evento histórico.
+-- Requiere 20261216_historial_torneo_equipos.sql. Cualquier fila devuelta
+-- necesita revisión; los retiros con fecha se importan al crear la tabla.
+SELECT te.id, te.torneo_id, te.equipo_id, te.estado_inscripcion,
+       te.fecha_retiro, te.motivo_retiro
+FROM tb_torneo_equipos te
+LEFT JOIN tb_torneo_equipo_historial h
+       ON h.torneo_id = te.torneo_id
+      AND h.equipo_id = te.equipo_id
+      AND h.accion IN ('retiro', 'retiro_historico')
+WHERE te.estado_inscripcion = 'retirado'
+  AND h.id IS NULL
+ORDER BY te.torneo_id, te.equipo_id;
+
 -- ============================================================================
 -- FIN. Cualquier resultado debe documentarse y resolverse antes de crear
 -- restricciones unicas adicionales o habilitar cambios sobre datos historicos.
