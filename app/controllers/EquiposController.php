@@ -1098,7 +1098,7 @@
 
             $organismoIdsReintento = $rol === 'ADMIN'
                 ? null
-                : ($rol === 'ORGANISMO' ? ($this->authorization->getScopedEntityIds('organismo') ?? []) : []);
+                : (in_array($rol, ['ORGANISMO', 'SUPERVISOR'], true) ? ($this->authorization->getScopedEntityIds('organismo') ?? []) : []);
             $equiposReintentables = $rol === 'LIGA'
                 ? []
                 : $this->equipoModel->listarEquiposReintentables($organismoIdsReintento);
