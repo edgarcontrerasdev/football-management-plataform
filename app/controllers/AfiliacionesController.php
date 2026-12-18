@@ -1322,7 +1322,7 @@ final class AfiliacionesController
                     (int) Auth::id(),
                     'resultado_afiliacion'
                 );
-                if (($solicitud['rol_solicitante'] ?? '') === 'EQUIPO') {
+                if (in_array(($solicitud['rol_solicitante'] ?? ''), ['EQUIPO', 'SUPERVISOR'], true)) {
                     $this->notificarUsuarioSolicitante(
                         $solicitudId,
                         (int) $solicitud['usuario_solicitante_id']
