@@ -71,7 +71,7 @@ class Router
         'afiliaciones' => [
             'controller' => 'AfiliacionesController',
             'permission' => 'afiliaciones.ver',
-            'roles' => ['ADMIN', 'ORGANISMO', 'LIGA', 'EQUIPO', 'SUPERVISOR']
+            'roles' => ['ORGANISMO', 'LIGA', 'EQUIPO', 'SUPERVISOR']
         ],
 
         'torneos' => [
