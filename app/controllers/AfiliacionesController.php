@@ -1324,7 +1324,7 @@ final class AfiliacionesController
     public function crear(): void
     {
         if (!$this->exigirMetodoPost()) return;
-        if (!in_array(Auth::role(), ['LIGA', 'ORGANISMO', 'EQUIPO'], true) || !$this->ligasVisibles()) {
+        if (!in_array(Auth::role(), ['LIGA', 'ORGANISMO', 'EQUIPO', 'SUPERVISOR'], true) || !$this->ligasVisibles()) {
             $this->json(['success' => false, 'message' => 'No tienes un ámbito de equipo o liga autorizado para registrar personas en el padrón.'], 403);
             return;
         }
