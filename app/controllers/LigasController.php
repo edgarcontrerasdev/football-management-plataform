@@ -46,7 +46,7 @@ class LigasController
             return null;
         }
 
-        if ($rol === 'ORGANISMO') {
+        if (in_array($rol, ['ORGANISMO', 'SUPERVISOR'], true)) {
             $organismos = $this->authorization->getScopedEntityIds('organismo') ?? [];
             if (!$organismos) {
                 return [];
@@ -137,7 +137,7 @@ class LigasController
 
         //creamos el toolbox
         $toolbox = [
-            'create' => in_array(Auth::role(), ['ADMIN', 'ORGANISMO'], true) ? 'index.php?page=ligas&action=crear' : null,
+            'create' => in_array(Auth::role(), ['ADMIN', 'ORGANISMO', 'SUPERVISOR'], true) ? 'index.php?page=ligas&action=crear' : null,
             'filters' => [
                 [
                     'type' => 'select',
@@ -196,7 +196,7 @@ class LigasController
      */
     public function crear(): void
     {
-        if (!in_array(Auth::role(), ['ADMIN', 'ORGANISMO'], true)) {
+        if (!in_array(Auth::role(), ['ADMIN', 'ORGANISMO', 'SUPERVISOR'], true)) {
             http_response_code(403);
             view('403.php');
             return;
