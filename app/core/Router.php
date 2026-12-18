@@ -287,6 +287,7 @@ class Router
         // Se permite únicamente revisar y responder sus propias propuestas.
         $tipoAlcanceRequerido = match ($this->rol) {
             'ORGANISMO' => 'organismo',
+            'SUPERVISOR' => 'organismo',
             'LIGA' => 'liga',
             'EQUIPO' => 'equipo',
             default => null
