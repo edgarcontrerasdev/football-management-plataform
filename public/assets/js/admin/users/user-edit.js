@@ -13,13 +13,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const filterOptions = () => {
         const key = roleKey();
         const orgId = org?.value || '';
-        if (orgBox) orgBox.classList.toggle('d-none', !['ORGANISMO', 'LIGA', 'EQUIPO'].includes(key));
+        if (orgBox) orgBox.classList.toggle('d-none', !['ORGANISMO', 'LIGA', 'EQUIPO', 'SUPERVISOR'].includes(key));
         if (leagueBox) leagueBox.classList.toggle('d-none', !['LIGA', 'EQUIPO'].includes(key));
         if (teamBox) teamBox.classList.toggle('d-none', key !== 'EQUIPO');
         if (org && org.tagName === 'SELECT') {
-            org.required = ['ORGANISMO', 'LIGA', 'EQUIPO'].includes(key);
+            org.required = ['ORGANISMO', 'LIGA', 'EQUIPO', 'SUPERVISOR'].includes(key);
             const independentOption = org.querySelector('option[value="0"]');
-            if (independentOption) independentOption.hidden = key === 'ORGANISMO';
+            if (independentOption) independentOption.hidden = ['ORGANISMO', 'SUPERVISOR'].includes(key);
             if (key === 'ORGANISMO' && org.value === '0') org.value = '';
         }
         if (league) league.required = ['LIGA', 'EQUIPO'].includes(key);
