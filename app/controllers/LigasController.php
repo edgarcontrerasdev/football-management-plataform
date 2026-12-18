@@ -160,7 +160,9 @@ class LigasController
         //creamos la tabla final con el listado de ligas
         //y los filtros en caso de ser necesarios
 
-        $tableData  = TableService::make($ligas, 'ligas');
+        $tableData  = TableService::make($ligas, 'ligas', [
+            'read_only' => Auth::role() === 'SUPERVISOR'
+        ]);
         $tableTitle = 'Listado de ligas';
         $columns    = $tableData['columns'];
         $rows       = $tableData['rows']; 
