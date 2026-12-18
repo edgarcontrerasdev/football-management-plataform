@@ -133,7 +133,7 @@ class UsersController
         if ($this->isPlatformAdmin()) {
             $roles = array_values(array_filter(
                 (new Role($this->db))->all(),
-                static fn($role) => in_array(strtoupper((string) ($role['clave'] ?? '')), ['ADMIN', 'ORGANISMO', 'LIGA', 'EQUIPO'], true)
+                static fn($role) => in_array(strtoupper((string) ($role['clave'] ?? '')), ['ADMIN', 'ORGANISMO', 'LIGA', 'EQUIPO', 'SUPERVISOR'], true)
                     && ($role['estado'] ?? 'activo') === 'activo'
             ));
             $organismos = $this->db->query("
@@ -226,7 +226,14 @@ class UsersController
             return $this->isPlatformAdmin() ? [] : ['No tienes autorización para crear cuentas de administración global.'];
         }
         if ($key === 'SUPERVISOR') {
-            return ['El rol Supervisor aún no está habilitado para creación de cuentas; requiere asignación explícita de alcances.'];
+            if (!$this->isPlatformAdmin() || !$organismoId) {
+                return ['Solo el administrador de plataforma puede crear supervisores y debe asignarles un organismo.'];
+            }
+            $orgCheck = $this->db->prepare("SELECT COUNT(*) FROM tb_organismos WHERE id = :id AND estado = 'activo'");
+            $orgCheck->execute([':id' => $organismoId]);
+            return (int) $orgCheck->fetchColumn() > 0
+                ? []
+                : ['El organismo asignado al supervisor no existe o está inactivo.'];
         }
 
         if ($key === 'ORGANISMO') {
@@ -455,7 +462,7 @@ class UsersController
                 'estado' => 'activo',
                 'avatar' => $avatar,
                 'organismo_id' => $organismoId,
-                'organismo_scope' => $key === 'ORGANISMO',
+                'organismo_scope' => in_array($key, ['ORGANISMO', 'SUPERVISOR'], true),
                 'liga_id' => $ligaId,
                 'equipo_id' => $equipoId,
                 'usuario_asignador_id' => (int) Auth::id()
