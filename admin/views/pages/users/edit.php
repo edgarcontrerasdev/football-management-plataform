@@ -37,7 +37,7 @@ foreach (($roles ?? []) as $rol) {
                             <input type="text" id="usuario" name="usuario" class="form-control" maxlength="100" required value="<?= $escape($user['usuario']) ?>">
                         </div>
                         <?php if (Auth::role() === 'ADMIN'): ?>
-                            <div class="mb-3 <?= in_array($rolActual, ['ORGANISMO','LIGA','EQUIPO'], true) ? '' : 'd-none' ?>" id="boxOrganismo">
+                            <div class="mb-3 <?= in_array($rolActual, ['ORGANISMO','LIGA','EQUIPO','SUPERVISOR'], true) ? '' : 'd-none' ?>" id="boxOrganismo">
                                 <label class="form-label" for="organismo_id">Organismo responsable</label>
                                 <select name="organismo_id" id="organismo_id" class="form-select">
                                     <option value="">Selecciona un organismo</option>
