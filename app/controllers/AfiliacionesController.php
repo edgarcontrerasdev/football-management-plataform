@@ -61,7 +61,7 @@ final class AfiliacionesController
         if ($rol === 'LIGA') {
             return array_map('intval', $this->authorization->getScopedEntityIds('liga') ?? []);
         }
-        if ($rol === 'ORGANISMO') {
+        if (in_array($rol, ['ORGANISMO', 'SUPERVISOR'], true)) {
             $organismos = array_map('intval', $this->authorization->getScopedEntityIds('organismo') ?? []);
             if (!$organismos) return [];
             $marks = implode(',', array_fill(0, count($organismos), '?'));
@@ -537,7 +537,7 @@ final class AfiliacionesController
     public function buscar(): void
     {
         header('Cache-Control: no-store');
-        if (!in_array(Auth::role(), ['LIGA', 'ORGANISMO', 'EQUIPO'], true) || !$this->ligasVisibles()) {
+        if (!in_array(Auth::role(), ['LIGA', 'ORGANISMO', 'EQUIPO', 'SUPERVISOR'], true) || !$this->ligasVisibles()) {
             $this->json(['success' => false, 'message' => 'No tienes un ámbito de equipo o liga autorizado para consultar el padrón de afiliados.'], 403);
             return;
         }
@@ -603,7 +603,7 @@ final class AfiliacionesController
         if (!$this->exigirMetodoPost()) return;
 
         $rolSolicitante = Auth::role();
-        if (!in_array($rolSolicitante, ['LIGA', 'ORGANISMO', 'EQUIPO'], true)) {
+        if (!in_array($rolSolicitante, ['LIGA', 'ORGANISMO', 'EQUIPO', 'SUPERVISOR'], true)) {
             $this->json(['success' => false, 'message' => 'Tu rol no puede iniciar este trámite.'], 403);
             return;
         }
@@ -651,9 +651,11 @@ final class AfiliacionesController
 
             $autorizado = false;
             if ($participacion) {
-                $autorizado = $rolSolicitante === 'EQUIPO'
-                    ? in_array((int) $participacion['equipo_id'], $this->equiposDelUsuario(), true)
-                    : $this->puedeGestionarLiga((int) $participacion['liga_id']);
+                $autorizado = match ($rolSolicitante) {
+                    'EQUIPO' => in_array((int) $participacion['equipo_id'], $this->equiposDelUsuario(), true),
+                    'SUPERVISOR' => $this->authorization->hasScope('liga', (int) $participacion['liga_id']),
+                    default => $this->puedeGestionarLiga((int) $participacion['liga_id'])
+                };
             }
             if (!$participacion || !$autorizado) {
                 $this->db->rollBack();
