@@ -39,6 +39,7 @@ migrations=(
     20261216_asignaciones_usuarios_aceptacion.sql
     20261216_solicitudes_alta_equipos.sql
     20261216_matriz_permisos_base.sql
+    20261218_capacidades_supervisor_organismo.sql
     20261216_solicitudes_alta_temporadas.sql
     20261216_temporadas_nombre_reutilizable_tras_rechazo.sql
     20261216_historial_torneo_equipos.sql
@@ -95,4 +96,18 @@ printf '%s\n' "$checks"
 grep -q "OK: tablas de gobernanza" <<< "$checks"
 grep -q "OK: columnas de gobernanza" <<< "$checks"
 
+supervisor_permissions="$(mysql_cmd --batch --skip-column-names "$DB_NAME" <<'SQL'
+SELECT COUNT(*)
+FROM tb_rol_permisos rp
+INNER JOIN tb_roles r ON r.id = rp.rol_id AND r.clave = 'SUPERVISOR'
+INNER JOIN tb_permisos p ON p.id = rp.permiso_id
+WHERE p.clave IN ('ligas.ver', 'afiliaciones.ver');
+SQL
+)"
+if [[ "$supervisor_permissions" != "2" ]]; then
+    echo "ERROR: el supervisor no tiene los permisos de consulta requeridos."
+    exit 1
+fi
+
+echo "OK: permisos de consulta del supervisor"
 echo "==> Migraciones compatibles con MariaDB 10.4."
