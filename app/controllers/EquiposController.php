@@ -395,7 +395,7 @@
                 return $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
             }
 
-            if ($rol === 'ORGANISMO') {
+            if (in_array($rol, ['ORGANISMO', 'SUPERVISOR'], true)) {
                 $organismoIds = $this->authorization->getScopedEntityIds('organismo') ?? [];
                 if (!$organismoIds) {
                     return [];
@@ -486,8 +486,8 @@
                 } else {
                     $filtros['ids'] = [];
                 }
-            } elseif ($rol === 'ORGANISMO') {
-                // El organismo puede consultar todas sus ligas o acotar a una de ellas.
+            } elseif (in_array($rol, ['ORGANISMO', 'SUPERVISOR'], true)) {
+                // El organismo o supervisor puede consultar todas sus ligas o acotar a una de ellas.
                 $filtros['ids'] = $idsAutorizados ?? [];
                 if ($ligaIdSeleccionada > 0) {
                     if (array_key_exists($ligaIdSeleccionada, $ligasDisponibles)) {
@@ -526,7 +526,7 @@
                     'options' => $ligasDisponibles,
                     'disabled' => !$organismoValido
                 ];
-            } elseif ($rol === 'ORGANISMO') {
+            } elseif (in_array($rol, ['ORGANISMO', 'SUPERVISOR'], true)) {
                 $filtrosToolbox[] = [
                     'type' => 'select',
                     'name' => 'liga_id',
@@ -541,7 +541,7 @@
             ];
 
             $toolbox = [
-                'create' => in_array($rol, ['ADMIN', 'ORGANISMO', 'LIGA'], true)
+                'create' => in_array($rol, ['ADMIN', 'ORGANISMO', 'LIGA', 'SUPERVISOR'], true)
                     ? 'index.php?page=equipos&action=create'
                     : null,
                 'filters' => $filtrosToolbox
