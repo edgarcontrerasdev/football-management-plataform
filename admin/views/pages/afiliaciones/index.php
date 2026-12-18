@@ -107,7 +107,7 @@ $h = static fn($v) => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8')
                 <?php endif; ?>
             </div>
         </div>
-    <?php else: ?>
+    <?php elseif ($rolActual === 'EQUIPO'): ?>
         <div class="card border-0 shadow-sm mb-4">
             <div class="card-body p-4">
                 <h5 class="mb-1">Solicitudes que requieren autorización de tu equipo</h5>
