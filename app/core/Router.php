@@ -562,7 +562,7 @@ class Router
 
             'ORGANISMO' => 'organismos',
 
-            'SUPERVISOR' => 'dashboard',
+            'SUPERVISOR' => 'organismos',
 
             default => 'dashboard'
         };
