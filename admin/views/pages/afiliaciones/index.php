@@ -111,7 +111,7 @@ $h = static fn($v) => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8')
         <div class="card border-0 shadow-sm mb-4">
             <div class="card-body p-4">
                 <h5 class="mb-1">Solicitudes que requieren autorización de tu equipo</h5>
-                <p class="text-muted small">La liga u organismo necesita tu consentimiento para iniciar estos trámites.</p>
+                <p class="text-muted small">La liga, el organismo o su supervisor pueden solicitar tu consentimiento antes de iniciar una preafiliación.</p>
                 <?php if (empty($pendientes)): ?>
                     <div class="alert alert-light border mb-0">No tienes solicitudes pendientes de autorización.</div>
                 <?php else: ?>
