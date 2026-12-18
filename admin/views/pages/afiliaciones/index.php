@@ -206,6 +206,55 @@ $h = static fn($v) => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8')
         </div>
     <?php endif; ?>
 
+    <?php if ($rolActual === 'SUPERVISOR'): ?>
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body p-4">
+                <h5 class="mb-1">Mis solicitudes de preafiliación</h5>
+                <p class="text-muted small">Consulta las solicitudes que enviaste y las respuestas de los equipos. La revisión institucional final corresponde a la Liga o al Organismo.</p>
+                <?php if (empty($solicitudesPropias)): ?>
+                    <div class="alert alert-light border mb-0">Todavía no has enviado solicitudes de preafiliación.</div>
+                <?php else: ?>
+                    <div class="table-responsive">
+                        <table class="table align-middle">
+                            <thead><tr><th>Persona</th><th>Equipo</th><th>Liga / temporada</th><th>Estado</th><th>Observaciones</th></tr></thead>
+                            <tbody>
+                            <?php foreach ($solicitudesPropias as $s): ?>
+                                <?php
+                                    $estadoAfiliacion = $s['estado_afiliacion'] ?? '';
+                                    $estadoTramite = $s['estado_tramite'] ?? '';
+                                    if ($s['estado'] === 'rechazada' || $estadoTramite === 'rechazado') {
+                                        $estadoSolicitud = 'Rechazada';
+                                        $colorSolicitud = 'danger';
+                                    } elseif ($estadoAfiliacion === 'activa') {
+                                        $estadoSolicitud = 'Afiliación oficial';
+                                        $colorSolicitud = 'success';
+                                    } elseif ($estadoTramite === 'en_proceso') {
+                                        $estadoSolicitud = 'En revisión institucional';
+                                        $colorSolicitud = 'warning';
+                                    } elseif ($s['estado'] === 'aprobada') {
+                                        $estadoSolicitud = 'Autorizada por el equipo';
+                                        $colorSolicitud = 'info';
+                                    } else {
+                                        $estadoSolicitud = 'Pendiente de autorización del equipo';
+                                        $colorSolicitud = 'secondary';
+                                    }
+                                ?>
+                                <tr>
+                                    <td><?= $h(trim($s['nombres'].' '.$s['apellido_paterno'].' '.$s['apellido_materno'])) ?></td>
+                                    <td><?= $h($s['equipo']) ?></td>
+                                    <td><?= $h($s['liga'].' · '.$s['temporada']) ?></td>
+                                    <td><span class="badge text-bg-<?= $colorSolicitud ?>"><?= $h($estadoSolicitud) ?></span></td>
+                                    <td><?= $h($s['motivo_respuesta'] ?? '') ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+    <?php endif; ?>
+
     <div class="row g-4">
         <div class="col-12 col-xl-5">
             <div class="card border-0 shadow-sm h-100">
