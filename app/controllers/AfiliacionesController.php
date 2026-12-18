@@ -756,7 +756,7 @@ final class AfiliacionesController
                     (int) $participacion['equipo_id'],
                     ['EQUIPO'],
                     'Solicitud de autorización de preafiliación',
-                    'La liga u organismo solicita tu autorización para iniciar el trámite de preafiliación de una persona a tu equipo.',
+                    'La liga, el organismo o su supervisor solicita tu autorización para iniciar el trámite de preafiliación de una persona a tu equipo.',
                     (int) Auth::id()
                 );
             }
