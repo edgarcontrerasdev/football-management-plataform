@@ -34,7 +34,7 @@ class Router
         'ligas' => [
             'controller' => 'LigasController',
             'permission' => 'ligas.ver',
-            'roles' => ['ADMIN', 'ORGANISMO', 'LIGA']
+            'roles' => ['ADMIN', 'ORGANISMO', 'LIGA', 'SUPERVISOR']
         ],
 
         'equipos' => [
@@ -71,7 +71,7 @@ class Router
         'afiliaciones' => [
             'controller' => 'AfiliacionesController',
             'permission' => 'afiliaciones.ver',
-            'roles' => ['ORGANISMO', 'LIGA', 'EQUIPO']
+            'roles' => ['ADMIN', 'ORGANISMO', 'LIGA', 'EQUIPO', 'SUPERVISOR']
         ],
 
         'torneos' => [
