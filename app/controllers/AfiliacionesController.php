@@ -305,7 +305,7 @@ final class AfiliacionesController
     public function index(): void
     {
         $rol = Auth::role();
-        if (!in_array($rol, ['LIGA', 'ORGANISMO', 'EQUIPO'], true)) {
+        if (!in_array($rol, ['LIGA', 'ORGANISMO', 'EQUIPO', 'SUPERVISOR'], true)) {
             http_response_code(403);
             view('403.php');
             return;
@@ -318,7 +318,7 @@ final class AfiliacionesController
         $solicitudesPropias = [];
         $tramitesPendientes = [];
 
-        if (in_array($rol, ['LIGA', 'ORGANISMO'], true)) {
+        if (in_array($rol, ['LIGA', 'ORGANISMO', 'SUPERVISOR'], true)) {
             $ligas = $this->ligasVisibles();
             if ($ligas) {
                 $marks = implode(',', array_fill(0, count($ligas), '?'));
