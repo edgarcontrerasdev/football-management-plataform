@@ -66,7 +66,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const sync = async () => {
         const key = roleKey();
-        const needsOrg = ['ORGANISMO', 'LIGA', 'EQUIPO'].includes(key);
+        const needsOrg = ['ORGANISMO', 'LIGA', 'EQUIPO', 'SUPERVISOR'].includes(key);
         const needsLeague = ['LIGA', 'EQUIPO'].includes(key);
         if (orgBox) orgBox.classList.toggle('d-none', !needsOrg);
         if (leagueBox) leagueBox.classList.toggle('d-none', !needsLeague);
