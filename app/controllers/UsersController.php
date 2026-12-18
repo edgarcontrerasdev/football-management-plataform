@@ -559,7 +559,7 @@ class UsersController
 
                 if ($scopeChanged) {
                     $update['organismo_id'] = $organismoId;
-                    $update['organismo_scope'] = $key === 'ORGANISMO';
+                    $update['organismo_scope'] = in_array($key, ['ORGANISMO', 'SUPERVISOR'], true);
                     $update['liga_id'] = $ligaId;
                     $update['equipo_id'] = $equipoId;
                     $update['usuario_asignador_id'] = (int) Auth::id();
