@@ -166,6 +166,19 @@ class AuthorizationService
                     ORDER BY lo.liga_id
                 ";
             } else {
+                $ownerMarks = $participationMarks = $requestMarks = [];
+                $teamParams = [];
+                foreach ($orgIds as $i => $id) {
+                    $ownerKey = ':owner_org_' . $i;
+                    $participationKey = ':participation_org_' . $i;
+                    $requestKey = ':request_org_' . $i;
+                    $ownerMarks[] = $ownerKey;
+                    $participationMarks[] = $participationKey;
+                    $requestMarks[] = $requestKey;
+                    $teamParams[$ownerKey] = $id;
+                    $teamParams[$participationKey] = $id;
+                    $teamParams[$requestKey] = $id;
+                }
                 $sql = "
                     SELECT DISTINCT e.id
                     FROM tb_equipos e
@@ -173,7 +186,7 @@ class AuthorizationService
                         SELECT lo.liga_id
                         FROM tb_liga_organismos lo
                         INNER JOIN tb_ligas l ON l.id = lo.liga_id AND l.estado = 'activo'
-                        WHERE lo.organismo_id IN ({$orgList})
+                        WHERE lo.organismo_id IN (" . implode(',', $ownerMarks) . ")
                           AND lo.estado = 'activo' AND lo.es_gestor = 1
                     )
                     OR EXISTS (
@@ -182,7 +195,7 @@ class AuthorizationService
                         INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
                         INNER JOIN tb_liga_organismos lo ON lo.liga_id = lt.liga_id
                         WHERE le.equipo_id = e.id
-                          AND lo.organismo_id IN ({$orgList})
+                          AND lo.organismo_id IN (" . implode(',', $participationMarks) . ")
                           AND lo.estado = 'activo' AND lo.es_gestor = 1
                     )
                     OR EXISTS (
@@ -191,11 +204,14 @@ class AuthorizationService
                         INNER JOIN tb_liga_temporadas slt ON slt.id = sa.liga_temporada_id
                         INNER JOIN tb_liga_organismos slo ON slo.liga_id = slt.liga_id
                         WHERE sa.equipo_id = e.id
-                          AND slo.organismo_id IN ({$orgList})
+                          AND slo.organismo_id IN (" . implode(',', $requestMarks) . ")
                           AND slo.estado = 'activo' AND slo.es_gestor = 1
                     )
                     ORDER BY e.id
                 ";
+                $stmt = $this->db->prepare($sql);
+                $stmt->execute($teamParams);
+                return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
             }
             $stmt = $this->db->prepare($sql);
             $stmt->execute($params);
