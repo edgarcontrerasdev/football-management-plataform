@@ -36,8 +36,8 @@ WHERE
         'equipos.ver', 'afiliaciones.ver'
     ))
     OR (r.clave = 'SUPERVISOR' AND p.clave IN (
-        'temporadas.ver', 'equipos.ver', 'torneos.ver',
-        'organismos.ver', 'clubes.ver'
+        'temporadas.ver', 'ligas.ver', 'equipos.ver', 'torneos.ver',
+        'afiliaciones.ver', 'organismos.ver', 'clubes.ver'
     ))
 ON DUPLICATE KEY UPDATE
     rol_id = VALUES(rol_id);
