@@ -438,7 +438,7 @@ final class AfiliacionesController
                     INNER JOIN tb_ligas l ON l.id = lt.liga_id
                     INNER JOIN tb_temporadas t ON t.id = lt.temporada_id
                     WHERE au.estado = 'pendiente'
-                      AND au.rol_solicitante IN ('LIGA', 'ORGANISMO')
+                      AND au.rol_solicitante IN ('LIGA', 'ORGANISMO', 'SUPERVISOR')
                       AND au.equipo_id IN ($marks)
                     ORDER BY au.created_at
                 ");
@@ -987,7 +987,7 @@ final class AfiliacionesController
                 SELECT au.*
                 FROM tb_autorizaciones_afiliacion_equipo au
                 WHERE au.id = :id
-                  AND au.rol_solicitante IN ('LIGA', 'ORGANISMO')
+                  AND au.rol_solicitante IN ('LIGA', 'ORGANISMO', 'SUPERVISOR')
                 FOR UPDATE
             ");
             $stmt->execute([':id' => $solicitudId]);
