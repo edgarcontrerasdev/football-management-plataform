@@ -213,7 +213,7 @@
                 ")->fetchAll(PDO::FETCH_ASSOC);
             }
 
-            if (Auth::role() !== 'ORGANISMO') {
+            if (!in_array(Auth::role(), ['ORGANISMO', 'SUPERVISOR'], true)) {
                 return [];
             }
 
@@ -1078,7 +1078,7 @@
                     ]);
                     return;
                 }
-            } elseif (in_array($rol, ['ADMIN', 'ORGANISMO'], true)) {
+            } elseif (in_array($rol, ['ADMIN', 'ORGANISMO', 'SUPERVISOR'], true)) {
                 $ligasDisponibles = $this->ligasParaSolicitudAlta();
                 if (!$ligasDisponibles) {
                     http_response_code(409);
@@ -1132,7 +1132,7 @@
             $rol = Auth::role();
             $ligaId = null;
             $organismoId = null;
-            $esSolicitud = in_array($rol, ['ADMIN', 'ORGANISMO'], true);
+            $esSolicitud = in_array($rol, ['ADMIN', 'ORGANISMO', 'SUPERVISOR'], true);
 
             if ($rol === 'LIGA') {
                 $ligaIds = $this->authorization->getScopedEntityIds('liga') ?? [];
@@ -1152,7 +1152,7 @@
                     exit;
                 }
 
-                if ($rol === 'ORGANISMO') {
+                if (in_array($rol, ['ORGANISMO', 'SUPERVISOR'], true)) {
                     $orgStmt = $this->db->prepare("
                         SELECT lo.organismo_id
                         FROM tb_liga_organismos lo
