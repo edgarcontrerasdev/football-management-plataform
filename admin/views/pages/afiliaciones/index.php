@@ -258,6 +258,8 @@ $h = static fn($v) => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8')
             <h5 class="mb-1">Solicitar preafiliación</h5>
             <?php if ($rolActual === 'EQUIPO'): ?>
                 <p class="text-muted small">Tu equipo inicia la solicitud. La liga y el organismo gestor recibirán el aviso para revisar y autorizar el trámite.</p>
+            <?php elseif ($rolActual === 'SUPERVISOR'): ?>
+                <p class="text-muted small">Puedes proponer la preafiliación de una persona dentro de tu organismo. El equipo titular deberá autorizar el inicio del trámite; tú no puedes aprobar esa autorización.</p>
             <?php else: ?>
                 <p class="text-muted small">La liga u organismo solicita el consentimiento del equipo titular antes de iniciar el trámite.</p>
             <?php endif; ?>
