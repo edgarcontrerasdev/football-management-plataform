@@ -109,7 +109,7 @@
             <a href="index.php?page=asignaciones&action=misAsignaciones" class="nav-item<?= $isActivePage('asignaciones') ?>" data-key="asignaciones"><i class="bi bi-clipboard-check"></i><span class="label">Mis asignaciones</span></a>
             <a href="index.php?page=ligas" class="nav-item<?= $isActivePage('ligas') ?>" data-key="ligas"><i class="bi bi-trophy"></i><span class="label">Ligas</span></a>
             <a href="index.php?page=equipos" class="nav-item<?= $isActivePage('equipos') ?>" data-key="equipos"><i class="bi bi-people"></i><span class="label">Equipos</span></a>
-            <?php if (in_array(Auth::role(), ['LIGA', 'ORGANISMO', 'EQUIPO'], true)): ?>
+            <?php if (in_array(Auth::role(), ['LIGA', 'ORGANISMO', 'EQUIPO', 'SUPERVISOR'], true)): ?>
             <a href="index.php?page=afiliaciones" class="nav-item<?= $isActivePage('afiliaciones') ?>" data-key="afiliaciones"><i class="bi bi-person-vcard"></i><span class="label">Afiliaciones</span></a>
             <?php endif; ?>
             <?php if (in_array(Auth::role(), ['ADMIN', 'SUPERVISOR'], true)): ?>
