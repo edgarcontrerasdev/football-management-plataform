@@ -105,7 +105,9 @@ class OrganismosController
             ]
         ];
 
-        $tableData = TableService::make($organismos, 'organismos');
+        $tableData = TableService::make($organismos, 'organismos', [
+            'read_only' => Auth::role() === 'SUPERVISOR'
+        ]);
         $columns = $tableData['columns'];
         $rows = $tableData['rows'];
         $tableTitle = 'Catálogo de organismos';
