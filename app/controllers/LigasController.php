@@ -219,7 +219,7 @@ class LigasController
     {
         $rol = Auth::role();
         $organismoId = null;
-        if ($rol === 'ORGANISMO') {
+        if (in_array($rol, ['ORGANISMO', 'SUPERVISOR'], true)) {
             $organismos = $this->authorization->getScopedEntityIds('organismo') ?? [];
             if (count($organismos) !== 1) {
                 http_response_code(403);
