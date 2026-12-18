@@ -1,216 +1,241 @@
 <?php
-    declare(strict_types = 1);
-    
-    class AuthorizationService{
-        private PDO $db;
+declare(strict_types=1);
 
-        public function __construct(PDO $pdo)
-        {
-            $this->db = $pdo;
+class AuthorizationService
+{
+    private PDO $db;
+
+    public function __construct(PDO $pdo)
+    {
+        $this->db = $pdo;
+    }
+
+    public function hasPermission(string $permission): bool
+    {
+        $user = Auth::user();
+        if (!$user) {
+            return false;
         }
 
-        /** 
-         * verificar que el usuario actual posee un permiso por su rol
-         */
+        $stmt = $this->db->prepare("
+            SELECT 1
+            FROM tb_rol_permisos rp
+            INNER JOIN tb_permisos p ON p.id = rp.permiso_id
+            WHERE rp.rol_id = :rol_id
+              AND p.clave = :permiso
+              AND p.estado = 'activo'
+            LIMIT 1
+        ");
+        $stmt->execute([
+            ':rol_id' => (int) $user['rol_id'],
+            ':permiso' => $permission
+        ]);
+        return (bool) $stmt->fetchColumn();
+    }
 
-        public function hasPermission(string $permission):bool{
-            $user = Auth::user();
-           
-            if(!$user){
-                return false;
-            }
-
-           $sql = "
-                SELECT 1
-                FROM tb_rol_permisos rp
-                INNER JOIN tb_permisos p
-                    ON p.id = rp.permiso_id
-                WHERE rp.rol_id = :rol_id
-                AND p.clave = :permiso
-                AND p.estado = 'activo'
-                LIMIT 1
-            ";
-
-            $stmt = $this->db->prepare($sql);
-
-            $stmt ->execute([
-                ':rol_id'   => (int) $user['rol_id'],
-                ':permiso'  => $permission
-            ]);
-
-            return (bool)$stmt->fetchColumn();
+    private function tieneAlcanceOrganismoSupervisor(int $organismoId): bool
+    {
+        $user = Auth::user();
+        if (!$user || ($user['rol_clave'] ?? null) !== 'SUPERVISOR' || $organismoId <= 0) {
+            return false;
         }
 
-        /**
-         * verificar si el usuario tiene alcance sobre una entidad concreta
-         * Ejemplos:
-         * Liga/5 
-         * Equipo/18 
-         * Organismo/1
-         */
+        $stmt = $this->db->prepare("
+            SELECT 1
+            FROM tb_usuario_alcances ua
+            WHERE ua.usuario_id = :usuario_id
+              AND ua.tipo_entidad = 'organismo'
+              AND ua.entidad_id = :organismo_id
+              AND ua.organismo_id = :organismo_id_scope
+              AND ua.estado = 'activo'
+              AND (ua.fecha_inicio IS NULL OR ua.fecha_inicio <= CURDATE())
+              AND (ua.fecha_fin IS NULL OR ua.fecha_fin >= CURDATE())
+            LIMIT 1
+        ");
+        $stmt->execute([
+            ':usuario_id' => (int) $user['id'],
+            ':organismo_id' => $organismoId,
+            ':organismo_id_scope' => $organismoId
+        ]);
+        return (bool) $stmt->fetchColumn();
+    }
 
-        public function hasScope(
-            string $tipoEntidad, 
-            int $entidadId, 
-            ?int $organismoId = null):bool
-        {
-            $user = Auth::user();
-            if(!$user){
-                return false;
+    /**
+     * Verifica un alcance directo. SUPERVISOR hereda únicamente las ligas
+     * gestoras activas de su organismo y los equipos descendientes.
+     */
+    public function hasScope(string $tipoEntidad, int $entidadId, ?int $organismoId = null): bool
+    {
+        $user = Auth::user();
+        if (!$user || $entidadId <= 0) {
+            return false;
+        }
+
+        if (($user['rol_clave'] ?? null) === 'ADMIN') {
+            return true;
+        }
+
+        if (($user['rol_clave'] ?? null) === 'SUPERVISOR' && in_array($tipoEntidad, ['liga', 'equipo'], true)) {
+            return in_array($entidadId, $this->getScopedEntityIds($tipoEntidad, $organismoId) ?? [], true);
+        }
+
+        $sql = "
+            SELECT 1
+            FROM tb_usuario_alcances ua
+            WHERE ua.usuario_id = :usuario_id
+              AND ua.tipo_entidad = :tipo_entidad
+              AND ua.entidad_id = :entidad_id
+              AND ua.estado = 'activo'
+              AND (ua.fecha_inicio IS NULL OR ua.fecha_inicio <= CURDATE())
+              AND (ua.fecha_fin IS NULL OR ua.fecha_fin >= CURDATE())
+        ";
+        $params = [
+            ':usuario_id' => (int) $user['id'],
+            ':tipo_entidad' => $tipoEntidad,
+            ':entidad_id' => $entidadId
+        ];
+        if ($organismoId !== null) {
+            $sql .= " AND ua.organismo_id = :organismo_id";
+            $params[':organismo_id'] = $organismoId;
+        }
+
+        $stmt = $this->db->prepare($sql . " LIMIT 1");
+        $stmt->execute($params);
+        return (bool) $stmt->fetchColumn();
+    }
+
+    /**
+     * IDs efectivos:
+     * null = alcance global ADMIN; [] = sin alcance; [IDs] = ámbito autorizado.
+     * Supervisor hereda ligas y equipos únicamente desde su organismo aceptado.
+     */
+    public function getScopedEntityIds(string $tipoEntidad, ?int $organismoId = null): ?array
+    {
+        $user = Auth::user();
+        if (!$user) {
+            return [];
+        }
+        if (($user['rol_clave'] ?? null) === 'ADMIN') {
+            return null;
+        }
+
+        if (($user['rol_clave'] ?? null) === 'SUPERVISOR'
+            && in_array($tipoEntidad, ['liga', 'equipo'], true)) {
+            $orgParams = [':usuario_id' => (int) $user['id']];
+            $orgFilter = '';
+            if ($organismoId !== null) {
+                $orgFilter = ' AND ua.entidad_id = :organismo_id AND ua.organismo_id = :organismo_id_scope';
+                $orgParams[':organismo_id'] = $organismoId;
+                $orgParams[':organismo_id_scope'] = $organismoId;
             }
 
-            /**
-             * Admin se considera de alcnace global
-             */
-
-            if(($user['rol_clave'] ?? null) === 'ADMIN'){
-                return true;
-            }
-
-            $sql = "
-                SELECT 1
+            $orgSql = "
+                SELECT DISTINCT ua.entidad_id
                 FROM tb_usuario_alcances ua
                 WHERE ua.usuario_id = :usuario_id
-                AND ua.tipo_entidad = :tipo_entidad
-                AND ua.entidad_id = :entidad_id
-                AND ua.estado = 'activo'
-
-                AND (
-                    ua.fecha_inicio IS NULL
-                    OR ua.fecha_inicio <= :fecha_inicio_actual
-                )
-
-                AND (
-                    ua.fecha_fin IS NULL
-                    OR ua.fecha_fin >= :fecha_fin_actual
-                )
+                  AND ua.tipo_entidad = 'organismo'
+                  AND ua.estado = 'activo'
+                  AND (ua.fecha_inicio IS NULL OR ua.fecha_inicio <= CURDATE())
+                  AND (ua.fecha_fin IS NULL OR ua.fecha_fin >= CURDATE())
+                  {$orgFilter}
             ";
-
-            $params = [
-                ':usuario_id'  => (int) $user['id'],
-                ':tipo_entidad' => $tipoEntidad,
-                ':entidad_id'          => $entidadId,
-                ':fecha_inicio_actual' => date('Y-m-d'),
-                ':fecha_fin_actual'    => date('Y-m-d')
-            ];
-
-            /*
-            * Si se recibe organismo, el alcance debe pertenecer
-            * a ese organismo.
-            */
-            if ($organismoId !== null) {
-                $sql .= " AND ua.organismo_id = :organismo_id";
-
-                $params[':organismo_id'] = $organismoId;
-            }
-
-            $sql .= "LIMIT 1";
-
-            $stmt = $this->db->prepare($sql);
-            $stmt->execute($params);
-
-            return (bool) $stmt->fetchColumn();
-
-        }
-
-        /**
-        * Devuelve los IDs de las entidades a las que el usuario
-        * tiene alcance activo.
-        *
-        * Retorna:
-        * - null  = alcance global
-        * - []    = usuario sin alcances
-        * - [1,5] = entidades autorizadas
-        */
-
-        public function getScopedEntityIds(
-            string $tipoEntidad,
-            ?int $organismoId = null
-        ): ?array {
-            $user = Auth::user();
-
-            if (!$user) {
+            $orgStmt = $this->db->prepare($orgSql);
+            $orgStmt->execute($orgParams);
+            $orgIds = array_map('intval', $orgStmt->fetchAll(PDO::FETCH_COLUMN));
+            if (!$orgIds) {
                 return [];
             }
 
-            /*
-            * ADMIN tiene alcance global.
-            */
-            if (($user['rol_clave'] ?? null) === 'ADMIN') {
-                return null;
+            $marks = [];
+            $params = [];
+            foreach ($orgIds as $i => $id) {
+                $key = ':org_' . $i;
+                $marks[] = $key;
+                $params[$key] = $id;
             }
+            $orgList = implode(',', $marks);
 
-            $sql = "
-                SELECT ua.entidad_id
-                FROM tb_usuario_alcances ua
-                WHERE ua.usuario_id = :usuario_id
-                AND ua.tipo_entidad = :tipo_entidad
-                AND ua.estado = 'activo'
-
-                AND (
-                        ua.fecha_inicio IS NULL
-                        OR ua.fecha_inicio <= :fecha_inicio_actual
-                    )
-
-                AND (
-                        ua.fecha_fin IS NULL
-                        OR ua.fecha_fin >= :fecha_fin_actual
-                    )
-            ";
-
-            $params = [
-                ':usuario_id'          => (int) $user['id'],
-                ':tipo_entidad'        => $tipoEntidad,
-                ':fecha_inicio_actual' => date('Y-m-d'),
-                ':fecha_fin_actual'    => date('Y-m-d')
-            ];
-
-            if ($organismoId !== null) {
-                $sql .= "
-                    AND ua.organismo_id = :organismo_id
+            if ($tipoEntidad === 'liga') {
+                $sql = "
+                    SELECT DISTINCT lo.liga_id
+                    FROM tb_liga_organismos lo
+                    INNER JOIN tb_ligas l ON l.id = lo.liga_id AND l.estado = 'activo'
+                    WHERE lo.organismo_id IN ({$orgList})
+                      AND lo.estado = 'activo'
+                      AND lo.es_gestor = 1
+                    ORDER BY lo.liga_id
                 ";
-
-                $params[':organismo_id'] = $organismoId;
+            } else {
+                $sql = "
+                    SELECT DISTINCT e.id
+                    FROM tb_equipos e
+                    WHERE e.liga_id IN (
+                        SELECT lo.liga_id
+                        FROM tb_liga_organismos lo
+                        INNER JOIN tb_ligas l ON l.id = lo.liga_id AND l.estado = 'activo'
+                        WHERE lo.organismo_id IN ({$orgList})
+                          AND lo.estado = 'activo' AND lo.es_gestor = 1
+                    )
+                    OR EXISTS (
+                        SELECT 1
+                        FROM tb_liga_equipos le
+                        INNER JOIN tb_liga_temporadas lt ON lt.id = le.liga_temporada_id
+                        INNER JOIN tb_liga_organismos lo ON lo.liga_id = lt.liga_id
+                        WHERE le.equipo_id = e.id
+                          AND lo.organismo_id IN ({$orgList})
+                          AND lo.estado = 'activo' AND lo.es_gestor = 1
+                    )
+                    OR EXISTS (
+                        SELECT 1
+                        FROM tb_solicitudes_alta_equipos sa
+                        INNER JOIN tb_liga_temporadas slt ON slt.id = sa.liga_temporada_id
+                        INNER JOIN tb_liga_organismos slo ON slo.liga_id = slt.liga_id
+                        WHERE sa.equipo_id = e.id
+                          AND slo.organismo_id IN ({$orgList})
+                          AND slo.estado = 'activo' AND slo.es_gestor = 1
+                    )
+                    ORDER BY e.id
+                ";
             }
-
-            $sql .= "
-                ORDER BY ua.entidad_id ASC
-            ";
-
             $stmt = $this->db->prepare($sql);
             $stmt->execute($params);
-
-            $ids = $stmt->fetchAll(PDO::FETCH_COLUMN);
-
-            return array_map('intval', $ids);
+            return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
         }
 
-        public function can(
-            string $permission,
-            ?string $tipoEntidad = null,
-            ?int $entidadId = null,
-            ?int $organismoId = null
-        ): bool 
-        {
-        
-            if (!$this->hasPermission($permission)) {
-                return false;
-            }
-
-            /*
-            * Cuando la operación no depende de una entidad concreta,
-            * basta con el permiso.
-            */
-            if ($tipoEntidad === null || $entidadId === null) {
-                return true;
-            }
-
-            return $this->hasScope(
-                $tipoEntidad,
-                $entidadId,
-                $organismoId
-            );
+        $sql = "
+            SELECT ua.entidad_id
+            FROM tb_usuario_alcances ua
+            WHERE ua.usuario_id = :usuario_id
+              AND ua.tipo_entidad = :tipo_entidad
+              AND ua.estado = 'activo'
+              AND (ua.fecha_inicio IS NULL OR ua.fecha_inicio <= CURDATE())
+              AND (ua.fecha_fin IS NULL OR ua.fecha_fin >= CURDATE())
+        ";
+        $params = [
+            ':usuario_id' => (int) $user['id'],
+            ':tipo_entidad' => $tipoEntidad
+        ];
+        if ($organismoId !== null) {
+            $sql .= " AND ua.organismo_id = :organismo_id";
+            $params[':organismo_id'] = $organismoId;
         }
-
+        $stmt = $this->db->prepare($sql . " ORDER BY ua.entidad_id ASC");
+        $stmt->execute($params);
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
     }
-?>
+
+    public function can(
+        string $permission,
+        ?string $tipoEntidad = null,
+        ?int $entidadId = null,
+        ?int $organismoId = null
+    ): bool {
+        if (!$this->hasPermission($permission)) {
+            return false;
+        }
+        if ($tipoEntidad === null || $entidadId === null) {
+            return true;
+        }
+        return $this->hasScope($tipoEntidad, $entidadId, $organismoId);
+    }
+}
